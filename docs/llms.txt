@@ -1,0 +1,21 @@
+# Vanish FX® – AI Camera Effects
+
+> Disappear. Reappear. On-device AI dust disintegration, clean empty-room reconstruction, and natural 3s–10s Pose Loop for Google Meet, Microsoft Teams, Zoom Web, and Discord. Developed by sqatesting.com.
+
+## Overview
+- **Product Name**: Vanish FX – AI Camera Effects
+- **Website**: https://vanish.sqatesting.com/
+- **Developer**: SQATesting Agency (https://www.sqatesting.com/) — Software Development, Web & App, QA Automation, Cyber Security & AI Agents Agency led by Mejbaur Bahar Fagun.
+- **Privacy**: 100% on-device local processing. Zero video frames or microphone audio leave the user's browser.
+
+## Core Capabilities
+- **Hand & Snap AI Triggering**: MediaPipe HandLandmarker (21-point) + acoustic transient verification strictly isolates Finger Snap, Clap, Hand Wave, or Hotkey.
+- **WebGL2 Dust Particle Engine**: 8,000+ GPU-instanced particles with curl turbulence and deterministic reverse return.
+- **Full-Resolution Clean Room Reconstruction**: Automatic and 1-click Clean Room Plate capture, multi-frame Temporal Background Atlas, and optical-flow stabilization.
+- **Pose Loop (3s–10s)**: Rolling activity buffer with natural eye blinks and seamless 850ms cross-fade return.
+
+## Official Browser Stores
+- Chrome Web Store: https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak
+- Firefox Add-ons: https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX
+- Apple App Store (Safari): https://apps.apple.com/us/search?term=Vanish%20FX
+- Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/search/Vanish%20FX
