@@ -48,31 +48,58 @@ body {
   text-decoration: none;
 }
 
-.avail-pill {
+.availability-pill {
   position: absolute;
-  top: 76px;
+  top: 82px;
   left: 36px;
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 18px;
+  padding: 10px 18px 10px 12px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.34);
   color: #ffffff;
   font-size: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+  animation: fadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.avail-dot {
+.av-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+.av-meta { text-align: left; }
+.av-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  opacity: 0.92;
+  margin-bottom: 2px;
+}
+.av-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 8px #4ade80;
+  background: #34c759;
+  box-shadow: 0 0 8px #34c759;
 }
-.avail-sub { font-size: 11px; opacity: 0.9; }
-.avail-title { font-weight: 700; font-size: 12.5px; letter-spacing: 0.02em; }
+.av-name {
+  font-family: "Mona Sans", sans-serif;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.03em;
+}
+@media (max-width: 860px) {
+  .availability-pill { position: static; margin: 14px auto 0; }
+}
 
 .hero-center {
   position: relative;
@@ -99,21 +126,28 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+.hero-title-wrap {
+  position: relative;
+  display: inline-block;
+  padding: 12px 24px;
+}
+
 /* Tilted Paper-Clip Tag Pills over Hero */
 .tag-pill {
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 18px 8px 10px;
+  gap: 9px;
+  padding: 9px 18px 9px 10px;
   background: #ffffff;
   color: var(--ink);
-  border-radius: 10px;
-  font-size: 13px;
+  border-radius: 11px;
+  font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.22);
   z-index: 4;
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  white-space: nowrap;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s;
 }
 .tag-pill::after {
   content: "";
@@ -125,23 +159,65 @@ body {
   background: linear-gradient(225deg, var(--ink) 50%, var(--purple) 50%);
   border-bottom-left-radius: 4px;
 }
+.tag-pill.green {
+  background: rgb(244, 248, 232);
+  top: -10px;
+  right: -18px;
+  transform: rotate(9deg);
+  animation: tagFloat1 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+.tag-pill.green::after { background: linear-gradient(225deg, var(--ink) 50%, var(--lime) 50%); }
+.tag-pill.green .tag-icon { background: #7fc32a; }
+
+.tag-pill.pink {
+  background: rgb(244, 234, 245);
+  top: 42%;
+  right: -28px;
+  transform: rotate(6deg);
+  animation: tagFloat2 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
 .tag-pill.pink::after { background: linear-gradient(225deg, var(--ink) 50%, var(--pink) 50%); }
-.tag-pill.lime::after { background: linear-gradient(225deg, var(--ink) 50%, var(--lime) 50%); }
-.tag-pill.blue::after { background: linear-gradient(225deg, var(--ink) 50%, var(--blue) 50%); }
+.tag-pill.pink .tag-icon { background: var(--pink); }
+
+.tag-pill.purple {
+  background: rgb(241, 238, 252);
+  bottom: 22%;
+  left: -28px;
+  transform: rotate(-9deg);
+  animation: tagFloat3 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+}
+.tag-pill.purple::after { background: linear-gradient(225deg, var(--ink) 50%, var(--purple) 50%); }
+.tag-pill.purple .tag-icon { background: var(--purple); }
+
+@keyframes tagFloat1 {
+  from { opacity: 0; transform: translateY(20px) rotate(14deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) rotate(9deg) scale(1); }
+}
+@keyframes tagFloat2 {
+  from { opacity: 0; transform: translateY(20px) rotate(12deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) rotate(6deg) scale(1); }
+}
+@keyframes tagFloat3 {
+  from { opacity: 0; transform: translateY(20px) rotate(-15deg) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) rotate(-9deg) scale(1); }
+}
 
 .tag-icon {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   color: #fff;
   font-size: 13px;
+  flex-shrink: 0;
 }
-.tag-1 { top: -8px; right: 12%; transform: rotate(9deg); }
-.tag-2 { top: 44%; right: 24%; transform: rotate(7deg); }
-.tag-3 { bottom: 26%; left: 10%; transform: rotate(-10deg); }
-.tag-pill:hover { transform: rotate(0deg) scale(1.06); }
+.tag-pill:hover { transform: rotate(0deg) scale(1.06) !important; box-shadow: 0 20px 36px rgba(0, 0, 0, 0.28); }
+@media (max-width: 720px) {
+  .tag-pill.green { top: -18px; right: 0; }
+  .tag-pill.pink { top: 48%; right: 0; }
+  .tag-pill.purple { bottom: -16px; left: 0; }
+}
 
 .hero-bottom {
   display: flex;
@@ -150,12 +226,14 @@ body {
   gap: 20px;
   flex-wrap: wrap;
 }
-.hero-quote {
-  font-size: 18px;
-  font-weight: 600;
+.hero-subtitle {
+  font-family: "Mona Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: 20px;
+  font-weight: 500;
   line-height: 1.3;
   color: #ffffff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
+  animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
 }
 
 /* Stacked Frosted Glass Store Card (Bottom-Right) */
@@ -178,7 +256,7 @@ body {
 .stack-card:hover { transform: translateY(-4px); }
 .stack-thumb {
   width: 56px;
-  height: 44px;
+  height: 46px;
   border-radius: 10px;
   background: #ffffff;
   color: var(--ink);
@@ -186,6 +264,31 @@ body {
   place-items: center;
   font-weight: 800;
   font-size: 20px;
+  flex-shrink: 0;
+}
+.stack-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  flex: 1;
+}
+.stack-info small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+.stack-info strong {
+  font-family: "Mona Sans", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.stack-info span {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.92;
 }
 
 /* Section 2: Cream Graph-Paper Grid + Pinned Cards */
@@ -593,8 +696,6 @@ body {
 footer.creatie-footer {
   position: relative;
   background-color: #f7e896;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='180' viewBox='0 0 520 180'%3E%3Ctext x='10' y='115' transform='rotate(-10 260 90)' fill='rgba(255,255,255,0.42)' font-family='sans-serif' font-weight='800' font-size='76' letter-spacing='-2'%3Edisappear%3C/text%3E%3C/svg%3E");
-  background-size: 460px 160px;
   padding: 28px 28px 110px;
   color: var(--ink);
   border-top: none;

@@ -25,10 +25,19 @@
     window.postMessage(Object.assign({ source: 'SNAP_VANISH_BRIDGE' }, payload), '*', transfer);
   }
 
+  function hasValidContext() {
+    try {
+      return Boolean(chrome && chrome.runtime && chrome.runtime.id);
+    } catch (_) {
+      return false;
+    }
+  }
+
   // Mount hidden MediaPipe segmentation iframe (runs in extension origin CSP)
   let segIframeMounted = false;
   function mountSegIframe() {
-    if (segIframeMounted) return;
+    if (segIframeMounted || !hasValidContext()) return;
+    if (location.protocol === 'about:' || location.protocol === 'data:') return;
     const parent = document.head || document.documentElement;
     if (!parent) return;
     segIframeMounted = true;
@@ -105,7 +114,11 @@
         learningProgress: msg.learningProgress || 0,
         inCall: Boolean(msg.inCall),
       };
-      chrome.runtime.sendMessage({ type: 'STATE_UPDATE', ...latestState }).catch(() => {});
+      if (hasValidContext()) {
+        try {
+          chrome.runtime.sendMessage({ type: 'STATE_UPDATE', ...latestState }).catch(() => {});
+        } catch (_) {}
+      }
     }
   });
 })();

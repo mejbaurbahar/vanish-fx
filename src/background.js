@@ -33,15 +33,15 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (!tabId) return;
 
   if (msg.vanished) {
-    chrome.action.setBadgeText({ text: 'DUST', tabId });
-    chrome.action.setBadgeBackgroundColor({ color: '#9333ea', tabId });
+    chrome.action.setBadgeText({ text: 'DUST', tabId }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#9333ea', tabId }).catch(() => {});
   } else if (msg.looping) {
-    chrome.action.setBadgeText({ text: 'LOOP', tabId });
-    chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9', tabId });
+    chrome.action.setBadgeText({ text: 'LOOP', tabId }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9', tabId }).catch(() => {});
   } else if (msg.inCall) {
-    chrome.action.setBadgeText({ text: 'ON', tabId });
-    chrome.action.setBadgeBackgroundColor({ color: '#10b981', tabId });
+    chrome.action.setBadgeText({ text: 'ON', tabId }).catch(() => {});
+    chrome.action.setBadgeBackgroundColor({ color: '#10b981', tabId }).catch(() => {});
   } else {
-    chrome.action.setBadgeText({ text: '', tabId });
+    chrome.action.setBadgeText({ text: '', tabId }).catch(() => {});
   }
 });
