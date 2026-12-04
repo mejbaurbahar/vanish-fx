@@ -60,4 +60,59 @@
       });
     });
   }
+
+  // 4. Creatie Googly-Eyes Mouse Avatar Follower
+  if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+    const cursorEl = document.createElement('div');
+    cursorEl.className = 'creatie-eye-cursor';
+    cursorEl.setAttribute('aria-hidden', 'true');
+    cursorEl.innerHTML = `
+      <div class="creatie-eye"><div class="creatie-pupil"><div class="creatie-glint"></div></div></div>
+      <div class="creatie-eye"><div class="creatie-pupil"><div class="creatie-glint"></div></div></div>
+    `;
+    document.body.appendChild(cursorEl);
+    const pupils = cursorEl.querySelectorAll('.creatie-pupil');
+
+    let targetX = -100;
+    let targetY = -100;
+    let curX = -100;
+    let curY = -100;
+    let prevX = 0;
+    let prevY = 0;
+    let visible = false;
+
+    window.addEventListener('mousemove', (e) => {
+      targetX = e.clientX + 18;
+      targetY = e.clientY + 12;
+      if (!visible) {
+        curX = targetX;
+        curY = targetY;
+        visible = true;
+        cursorEl.classList.add('visible');
+      }
+      const dx = Math.max(-4, Math.min(4, (e.clientX - prevX) * 0.35));
+      const dy = Math.max(-5, Math.min(5, (e.clientY - prevY) * 0.35));
+      prevX = e.clientX;
+      prevY = e.clientY;
+      pupils.forEach((p) => {
+        p.style.transform = `translate(${dx}px, ${dy}px)`;
+      });
+
+      const interactive = e.target && e.target.closest && e.target.closest('a, button, .pinned-card, .store-pill, .pinned-btn, .tag-pill, .dock-item');
+      cursorEl.classList.toggle('is-hover', Boolean(interactive));
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      visible = false;
+      cursorEl.classList.remove('visible');
+    });
+
+    const tick = () => {
+      curX += (targetX - curX) * 0.22;
+      curY += (targetY - curY) * 0.22;
+      cursorEl.style.transform = `translate3d(${curX}px, ${curY}px, 0)`;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 })();
