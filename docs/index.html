@@ -9,88 +9,247 @@
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Smooch+Sans:wght@700;900&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #eef0ff;
-      --ink: #0b0b12;
+      --obsidian: #0b0b12;
       --lime: #d9ff4e;
       --cobalt: #1d4ed8;
       --card: #ffffff;
-      --muted: #525866;
+      --lavender: #eef0ff;
+      --muted: #4b5563;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
-      background: radial-gradient(circle at top right, #dbeafe 0%, var(--bg) 55%, #f5f3ff 100%);
-      color: var(--ink);
-      font-family: "Public Sans", sans-serif;
-      line-height: 1.5;
+      background: var(--obsidian);
+      color: var(--obsidian);
+      font-family: "Public Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.45;
+      overflow-x: hidden;
     }
+
+    /* Top Acid-Lime Ticker (exact Loop Launch style) */
     .ticker {
       background: var(--lime);
-      border-bottom: 2px solid var(--ink);
+      border-bottom: 2px solid var(--obsidian);
       overflow: hidden;
       white-space: nowrap;
-      padding: 8px 0;
+      padding: 7px 0;
+      position: sticky;
+      top: 0;
+      z-index: 50;
     }
     .ticker-track {
       display: inline-flex;
-      gap: 20px;
+      gap: 22px;
       font-weight: 800;
       font-size: 12px;
       letter-spacing: 0.08em;
+      color: var(--obsidian);
       animation: marquee 18s linear infinite;
     }
     @keyframes marquee {
       0% { transform: translateX(0); }
       100% { transform: translateX(-50%); }
     }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+
+    /* Rounded Framed Hero Card */
+    .shell {
+      padding: 10px;
+      background: var(--obsidian);
+    }
+    .hero-frame {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      min-height: 86vh;
+      background: #e5e7ff url("assets/hero-bg.webp") center/cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 28px 44px;
+    }
+
     .nav {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-badge {
-      width: 44px; height: 44px; border-radius: 50%;
-      border: 2px solid var(--ink); background: var(--ink); color: var(--lime);
-      display: grid; place-items: center; font-weight: 900; font-size: 20px;
-      box-shadow: 2px 3px 0 var(--ink);
+    .circle-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.5px solid var(--obsidian);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      color: var(--obsidian);
+      font-weight: 900;
+      font-size: 20px;
+      box-shadow: 0 4px 16px rgba(11, 11, 18, 0.14);
+      transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    .brand-name { font-family: "Smooch Sans", sans-serif; font-size: 34px; font-weight: 900; line-height: 1; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 10px 20px; border-radius: 999px;
-      border: 2px solid var(--ink); font-weight: 800; font-size: 13px;
-      text-decoration: none; color: var(--ink); background: var(--card);
-      box-shadow: 3px 4px 0 var(--ink);
-      transition: transform 0.14s, box-shadow 0.14s;
+    .circle-btn:hover { transform: scale(1.06) rotate(-4deg); }
+
+    .hero-center {
+      position: relative;
+      text-align: center;
+      margin: auto;
+      padding: 40px 12px;
+      max-width: 900px;
+      z-index: 4;
     }
-    .pill:hover { transform: translate(-1px, -1px); box-shadow: 4px 5px 0 var(--ink); }
-    .pill.primary { background: var(--lime); }
-    .pill.cobalt { background: var(--cobalt); color: #fff; }
-    .hero { text-align: center; margin-bottom: 52px; }
-    .hero h1 {
+    .title-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .hero-title {
       font-family: "Smooch Sans", sans-serif;
-      font-size: clamp(64px, 11vw, 128px);
-      font-weight: 900; line-height: 0.85;
-      letter-spacing: -0.01em; margin-bottom: 16px;
+      font-size: clamp(92px, 19vw, 220px);
+      font-weight: 900;
+      line-height: 0.78;
+      letter-spacing: -0.02em;
+      color: var(--obsidian);
+      text-transform: uppercase;
+      user-select: none;
+      animation: titleIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    .tagline { font-size: 24px; font-weight: 800; margin-bottom: 12px; }
-    .sub { max-width: 620px; margin: 0 auto 28px; color: var(--muted); font-weight: 600; }
-    .cta-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    @keyframes titleIn {
+      from { opacity: 0; transform: translateY(24px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Animated Floating Stickers */
+    .sticker {
+      position: absolute;
+      pointer-events: none;
+      filter: drop-shadow(0 10px 18px rgba(11, 11, 18, 0.22));
+    }
+    .st-rocket {
+      width: clamp(68px, 8vw, 116px);
+      top: -18px;
+      left: -34px;
+      animation: floatA 4.2s ease-in-out infinite;
+    }
+    .st-smile {
+      width: clamp(62px, 7.5vw, 108px);
+      top: 14%;
+      left: 52%;
+      animation: floatB 3.8s ease-in-out infinite;
+    }
+    .st-phone {
+      width: clamp(64px, 7.5vw, 112px);
+      bottom: -8px;
+      right: -30px;
+      animation: floatA 4.6s ease-in-out infinite reverse;
+    }
+    .st-coin {
+      width: clamp(68px, 8vw, 118px);
+      bottom: -18px;
+      left: -26px;
+      animation: floatB 4.0s ease-in-out infinite;
+    }
+    @keyframes floatA {
+      0%, 100% { transform: translateY(0) rotate(-4deg); }
+      50% { transform: translateY(-10px) rotate(4deg); }
+    }
+    @keyframes floatB {
+      0%, 100% { transform: translateY(0) rotate(4deg); }
+      50% { transform: translateY(9px) rotate(-4deg); }
+    }
+
+    .tagline {
+      font-size: clamp(26px, 4.2vw, 48px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--obsidian);
+      margin-top: 14px;
+      margin-bottom: 24px;
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 26px;
+      border-radius: 999px;
+      border: 1.5px solid var(--obsidian);
+      background: #ffffff;
+      color: var(--obsidian);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      text-decoration: none;
+      box-shadow: 0 6px 20px rgba(11, 11, 18, 0.14);
+      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.16s;
+    }
+    .pill:hover { transform: translateY(-2px); background: var(--lime); }
+    .pill.dark { background: var(--obsidian); color: #ffffff; }
+    .pill.dark:hover { background: var(--cobalt); color: #ffffff; }
+
+    /* Secondary Section with Loop Section Background */
+    .section-band {
+      margin-top: 10px;
+      border-radius: 28px;
+      background: #ffffff url("assets/section-bg.webp") center/cover no-repeat;
+      padding: 56px 24px;
+    }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .store-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      border: 2px solid var(--obsidian);
+      border-radius: 24px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 4px 5px 0 var(--obsidian);
+      margin-bottom: 28px;
+    }
+    .store-card h2 {
+      font-family: "Smooch Sans", sans-serif;
+      font-size: 46px;
+      font-weight: 900;
+      line-height: 0.95;
+      margin-bottom: 8px;
+    }
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 18px; margin-bottom: 48px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin-bottom: 28px;
     }
     .card {
-      background: var(--card); border: 2px solid var(--ink); border-radius: 20px;
-      padding: 22px; box-shadow: 3px 4px 0 var(--ink);
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid var(--obsidian);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 3px 4px 0 var(--obsidian);
+      transition: transform 0.18s;
     }
-    .card h3 { font-family: "Smooch Sans", sans-serif; font-size: 28px; font-weight: 900; margin-bottom: 6px; }
+    .card:hover { transform: translateY(-3px); }
+    .card h3 {
+      font-family: "Smooch Sans", sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
     .card p { font-size: 14px; color: var(--muted); font-weight: 600; }
+
     footer {
-      text-align: center; padding-top: 24px; border-top: 2px solid var(--ink);
-      font-weight: 800; font-size: 13px;
+      text-align: center;
+      padding: 28px 16px 20px;
+      color: #cbd5e1;
+      font-weight: 700;
+      font-size: 13px;
     }
-    footer a { color: var(--cobalt); text-decoration: none; }
+    footer a { color: var(--lime); text-decoration: none; }
   </style>
 </head>
 <body>
@@ -100,65 +259,78 @@
       <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span><span>AI CAMERA EFFECTS</span><span>∞</span><span>100% ON-DEVICE</span><span>∞</span>
     </div>
   </div>
-  <div class="wrap">
-    <nav class="nav">
-      <div class="brand">
-        <div class="brand-badge">∞</div>
-        <span class="brand-name">VANISH FX</span>
-      </div>
-      <a class="pill primary" href="#install">GET EXTENSION</a>
-    </nav>
 
-    <section class="hero">
-      <h1>VANISH FX</h1>
-      <p class="tagline">Disappear. Reappear.</p>
-      <p class="sub">
-        AI Camera Effects for Google Meet, Microsoft Teams, Zoom Web, Discord &amp; any browser call.
-        Dissolve into 8,000+ GPU dust particles with a finger snap, reveal your clean empty room, or stay in the loop with Pose Loop.
-      </p>
-      <div class="cta-row">
-        <a class="pill primary" id="smartInstallBtn" href="#stores">GET EXTENSION</a>
-        <a class="pill cobalt" href="https://sqatesting.com" target="_blank">DEVELOPED BY SQATESTING.COM ↗</a>
+  <div class="shell">
+    <section class="hero-frame">
+      <nav class="nav">
+        <a class="circle-btn" href="#" title="Vanish FX">∞</a>
+        <a class="circle-btn" href="#stores" title="Get Extension">☰</a>
+      </nav>
+
+      <div class="hero-center">
+        <div class="title-wrap">
+          <img class="sticker st-rocket" src="assets/sticker-rocket.webp" alt="" />
+          <img class="sticker st-smile" src="assets/sticker-smile.webp" alt="" />
+          <img class="sticker st-phone" src="assets/sticker-phone.webp" alt="" />
+          <img class="sticker st-coin" src="assets/sticker-coin.webp" alt="" />
+          <h1 class="hero-title">VANISH FX</h1>
+        </div>
+        <p class="tagline">Disappear. Reappear.</p>
+        <div class="cta-row">
+          <a class="pill" id="smartInstallBtn" href="#stores">GET EXTENSION</a>
+          <a class="pill dark" href="https://sqatesting.com" target="_blank">BY SQATESTING.COM ↗</a>
+        </div>
       </div>
+
+      <div></div>
     </section>
 
-    <section class="card" id="stores" style="margin-bottom:24px;text-align:center;">
-      <h3>CHOOSE YOUR BROWSER</h3>
-      <p style="margin-bottom:16px;">Auto-detected: <strong id="detectedBrowser">Chrome</strong> · Select your store below</p>
-      <div class="cta-row">
-        <a class="pill primary" id="chromeStoreBtn" href="https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak" target="_blank">Chrome Web Store</a>
-        <a class="pill" id="firefoxStoreBtn" href="https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX" target="_blank">Firefox Add-ons</a>
-        <a class="pill" id="safariStoreBtn" href="https://apps.apple.com/us/search?term=Vanish%20FX" target="_blank">Apple App Store (Safari)</a>
-        <a class="pill" id="edgeStoreBtn" href="https://microsoftedge.microsoft.com/addons/search/Vanish%20FX" target="_blank">Microsoft Edge</a>
-      </div>
-    </section>
+    <section class="section-band" id="stores">
+      <div class="container">
+        <div class="store-card">
+          <h2>CHOOSE YOUR BROWSER</h2>
+          <p style="margin-bottom:18px;font-weight:600;color:#4b5563;">
+            Auto-detected: <strong id="detectedBrowser">Chrome</strong> · Redirects to the official extension store
+          </p>
+          <div class="cta-row">
+            <a class="pill" style="background:var(--lime);" id="chromeStoreBtn" href="https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak" target="_blank">Chrome Web Store</a>
+            <a class="pill" id="firefoxStoreBtn" href="https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX" target="_blank">Firefox Add-ons</a>
+            <a class="pill" id="safariStoreBtn" href="https://apps.apple.com/us/search?term=Vanish%20FX" target="_blank">Apple App Store</a>
+            <a class="pill" id="edgeStoreBtn" href="https://microsoftedge.microsoft.com/addons/search/Vanish%20FX" target="_blank">Microsoft Edge</a>
+          </div>
+        </div>
 
-    <section class="grid">
-      <div class="card">
-        <h3>🫰 FINGER SNAP &amp; TRIGGERS</h3>
-        <p>Powered by local MediaPipe HandLandmarker + acoustic transient verification. Strictly isolates Finger Snap, Sound/Clap, Hand Wave, or Manual Hotkey.</p>
-      </div>
-      <div class="card">
-        <h3>📸 CLEAN ROOM PLATE</h3>
-        <p>Capture a 3-second temporal median clean plate or let the on-device AI reconstruct your empty room — zero video ever leaves your laptop.</p>
-      </div>
-      <div class="card">
-        <h3>∞ STAY-IN-THE-LOOP POSE</h3>
-        <p>Select 3s–10s natural pose capture with rolling blink/posture history and an invisible 850ms cross-fade return.</p>
-      </div>
-    </section>
+        <div class="grid">
+          <div class="card">
+            <h3>🫰 FINGER SNAP AI</h3>
+            <p>MediaPipe HandLandmarker + acoustic transient verification strictly isolates Finger Snap, Clap/Sound, Hand Wave, or Hotkey.</p>
+          </div>
+          <div class="card">
+            <h3>📸 CLEAN ROOM PLATE</h3>
+            <p>3-second temporal median clean room capture + WebGL2 8,000-particle dust disintegration. Zero video leaves your laptop.</p>
+          </div>
+          <div class="card">
+            <h3>∞ POSE LOOP (3S–10S)</h3>
+            <p>Rolling natural activity buffer with eye blinks, posture matching, and an invisible 850ms cross-fade return.</p>
+          </div>
+        </div>
 
-    <section class="card" id="install" style="margin-bottom:40px;">
-      <h3>2-MINUTE INSTALL</h3>
-      <p>1. Open <strong>chrome://extensions</strong> and enable Developer Mode.<br/>
-         2. Click <strong>Load unpacked</strong> and select the <strong>vanish-fx</strong> folder.<br/>
-         3. Join Google Meet, Teams, or Zoom and use the floating <strong>VANISH</strong> HUD.</p>
+        <div class="card" id="install">
+          <h3>2-MINUTE INSTALL</h3>
+          <p>
+            1. Click <strong>GET EXTENSION</strong> above (or open <strong>chrome://extensions</strong> with Developer Mode on).<br/>
+            2. Load <strong>vanish-fx</strong> or install from the store.<br/>
+            3. Join Google Meet, Teams, or Zoom and control everything from the floating <strong>VANISH</strong> HUD.
+          </p>
+        </div>
+      </div>
     </section>
 
     <footer>
       Vanish FX – AI Camera Effects · Disappear. Reappear. · Developed by <a href="https://sqatesting.com" target="_blank">sqatesting.com</a>
     </footer>
   </div>
+
   <script>
     (function () {
       const ua = navigator.userAgent;
@@ -178,7 +350,7 @@
       const btn = document.getElementById('smartInstallBtn');
       if (detEl) detEl.textContent = label;
       if (btn) {
-        btn.textContent = 'GET FOR ' + label.toUpperCase();
+        btn.textContent = 'GET FOR ' + label.toUpperCase() + ' ↗';
         btn.href = target;
         btn.target = '_blank';
       }
