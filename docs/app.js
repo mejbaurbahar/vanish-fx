@@ -98,7 +98,7 @@
         p.style.transform = `translate(${dx}px, ${dy}px)`;
       });
 
-      const interactive = e.target && e.target.closest && e.target.closest('a, button, .pinned-card, .store-pill, .pinned-btn, .tag-pill, .dock-item');
+      const interactive = e.target && e.target.closest && e.target.closest('a, button, .pinned-card, .service-row, .review-card, .faq-pill, .pinned-btn, .tag-pill, .dock-item, .hero-stack-card');
       cursorEl.classList.toggle('is-hover', Boolean(interactive));
     }, { passive: true });
 
@@ -115,4 +115,11 @@
     };
     requestAnimationFrame(tick);
   }
+
+  // 5. Interactive Pastel FAQ Pills
+  document.querySelectorAll('.faq-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      pill.classList.toggle('open');
+    });
+  });
 })();
