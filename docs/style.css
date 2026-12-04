@@ -926,3 +926,21 @@ footer.creatie-footer {
 @media (pointer: coarse) {
   .creatie-eye-cursor { display: none !important; }
 }
+
+/* Video Demo Showcase Card */
+.demo-video-card {
+  position: relative;
+  max-width: 880px;
+  margin: 0 auto;
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 16px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.10);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+.demo-video-card video {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  background: #0f172a;
+}
