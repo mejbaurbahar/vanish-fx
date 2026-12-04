@@ -2,8 +2,8 @@
   const NS = (window.__SNAP_VANISH__ = window.__SNAP_VANISH__ || {});
 
   /**
-   * Hybrid ML (MediaPipe SelfieSegmenter via extension iframe) + Temporal
-   * Background Atlas + On-device Empty-Room Inpainter.
+   * Full-Resolution Hybrid ML (MediaPipe SelfieSegmenter) + Multi-Frame Temporal
+   * Background Atlas + Optical-Flow Stabilized Structure-Preserving Inpainter.
    */
   class BackgroundModel {
     constructor(procW = 160, procH = 120) {
@@ -11,15 +11,25 @@
       this.procH = procH;
       this.n = procW * procH;
 
-      // Temporal Background Atlas
+      // Full-resolution reference dimensions (updated dynamically to match camera)
+      this.fullW = 640;
+      this.fullH = 480;
+      this.fullN = this.fullW * this.fullH;
+
+      // Low-res Temporal Background Atlas (for fast confidence & motion tracking)
       this.bgMean = new Float32Array(this.n * 3);
       this.bgVar = new Float32Array(this.n);
-      this.bgConfidence = new Float32Array(this.n); // 0..1 trust in bgMean as true empty room
+      this.bgConfidence = new Float32Array(this.n);
       this.prevFrame = new Uint8ClampedArray(this.n * 3);
       this.everMoved = new Uint8Array(this.n);
 
-      // Person confidence & masks
-      this.mlMask = new Float32Array(this.n); // latest ML confidence [0..1]
+      // Optical flow camera stabilization state (while vanished)
+      this.flowAnchorProc = null;
+      this.flowDx = 0;
+      this.flowDy = 0;
+
+      // Person confidence & refined masks
+      this.mlMask = new Float32Array(this.n);
       this.mlReady = false;
       this.mlLastReceivedAt = 0;
       this.latestHands = [];
@@ -29,38 +39,82 @@
       this.lastSegSentAt = 0;
       this.segSeq = 0;
 
-      // Clean Room Capture (3s empty-room temporal median plate)
+      // Auto + Manual Clean Room Capture (full-resolution temporal median plate)
       this.cleanCaptureActive = false;
+      this.autoCleanDone = false;
+      this.autoCleanStreak = 0;
       this.cleanFrames = [];
-      this.cleanTargetFrames = 24;
+      this.cleanTargetFrames = 18;
       this.hasCleanPlate = false;
-      this.cleanPlateCanvas = document.createElement('canvas');
-      this.cleanPlateCanvas.width = procW;
-      this.cleanPlateCanvas.height = procH;
-      this.cleanPlateCtx = this.cleanPlateCanvas.getContext('2d');
 
       this.mask = new Uint8Array(this.n);
       this.tempMask = new Uint8Array(this.n);
       this.removeMask = new Uint8Array(this.n);
       this.softAlpha = new Float32Array(this.n);
 
-      this.inpaintedRGBA = new Uint8ClampedArray(this.n * 4);
+      this.frameCount = 0;
+      this.learningFrames = 120;
+      this.initialized = false;
       this.hasInpaint = false;
 
-      this.frameCount = 0;
-      this.learningFrames = 150;
-      this.initialized = false;
-
+      // Analysis canvas (160x120)
       this.procCanvas = document.createElement('canvas');
       this.procCanvas.width = procW;
       this.procCanvas.height = procH;
       this.procCtx = this.procCanvas.getContext('2d', { willReadFrequently: true });
 
+      // Full-res live capture canvas (used to harvest crisp background pixels)
+      this.liveFullCanvas = document.createElement('canvas');
+      this.liveFullCanvas.width = this.fullW;
+      this.liveFullCanvas.height = this.fullH;
+      this.liveFullCtx = this.liveFullCanvas.getContext('2d', { willReadFrequently: true });
+
+      // Full-res Temporal Background Atlas & Reconstructed Room canvas
+      this.fullAtlasCanvas = document.createElement('canvas');
+      this.fullAtlasCanvas.width = this.fullW;
+      this.fullAtlasCanvas.height = this.fullH;
+      this.fullAtlasCtx = this.fullAtlasCanvas.getContext('2d', { willReadFrequently: true });
+      this.fullAtlasData = this.fullAtlasCtx.createImageData(this.fullW, this.fullH);
+      this.fullAtlasInit = new Uint8Array(this.fullN);
+
+      this.cleanPlateCanvas = document.createElement('canvas');
+      this.cleanPlateCanvas.width = this.fullW;
+      this.cleanPlateCanvas.height = this.fullH;
+      this.cleanPlateCtx = this.cleanPlateCanvas.getContext('2d', { willReadFrequently: true });
+
       this.bgCanvas = document.createElement('canvas');
-      this.bgCanvas.width = procW;
-      this.bgCanvas.height = procH;
+      this.bgCanvas.width = this.fullW;
+      this.bgCanvas.height = this.fullH;
       this.bgCtx = this.bgCanvas.getContext('2d', { willReadFrequently: true });
-      this.bgImageData = this.bgCtx.createImageData(procW, procH);
+
+      // Feathered mask canvas for smooth boundary compositing
+      this.featherCanvas = document.createElement('canvas');
+      this.featherCanvas.width = procW;
+      this.featherCanvas.height = procH;
+      this.featherCtx = this.featherCanvas.getContext('2d', { willReadFrequently: true });
+      this.featherImg = this.featherCtx.createImageData(procW, procH);
+    }
+
+    ensureFullResolution(w, h) {
+      if (!w || !h || (w === this.fullW && h === this.fullH)) return;
+      this.fullW = w;
+      this.fullH = h;
+      this.fullN = w * h;
+
+      this.liveFullCanvas.width = w;
+      this.liveFullCanvas.height = h;
+      this.fullAtlasCanvas.width = w;
+      this.fullAtlasCanvas.height = h;
+      this.fullAtlasData = this.fullAtlasCtx.createImageData(w, h);
+      this.fullAtlasInit = new Uint8Array(this.fullN);
+
+      this.cleanPlateCanvas.width = w;
+      this.cleanPlateCanvas.height = h;
+      this.bgCanvas.width = w;
+      this.bgCanvas.height = h;
+      this.cleanFrames = [];
+      this.hasCleanPlate = false;
+      this.hasInpaint = false;
     }
 
     setSegPort(port) {
@@ -93,20 +147,36 @@
         mlMask.set(src);
         return;
       }
+      // Bilinear resampling for smooth hair/shoulder boundaries
+      const scaleX = srcW / procW;
+      const scaleY = srcH / procH;
       for (let y = 0; y < procH; y++) {
-        const sy = Math.min(srcH - 1, Math.floor((y * srcH) / procH));
-        const sRow = sy * srcW;
+        const fy = Math.min(srcH - 1.001, y * scaleY);
+        const y0 = fy | 0;
+        const y1 = Math.min(srcH - 1, y0 + 1);
+        const wy = fy - y0;
+        const r0 = y0 * srcW;
+        const r1 = y1 * srcW;
         const dRow = y * procW;
         for (let x = 0; x < procW; x++) {
-          const sx = Math.min(srcW - 1, Math.floor((x * srcW) / procW));
-          mlMask[dRow + x] = src[sRow + sx];
+          const fx = Math.min(srcW - 1.001, x * scaleX);
+          const x0 = fx | 0;
+          const x1 = Math.min(srcW - 1, x0 + 1);
+          const wx = fx - x0;
+          const v00 = src[r0 + x0];
+          const v10 = src[r0 + x1];
+          const v01 = src[r1 + x0];
+          const v11 = src[r1 + x1];
+          mlMask[dRow + x] =
+            (v00 * (1 - wx) + v10 * wx) * (1 - wy) +
+            (v01 * (1 - wx) + v11 * wx) * wy;
         }
       }
     }
 
     _maybeDispatchSeg(now) {
       if (!this.segPort || this.segBusy) return;
-      if (now - this.lastSegSentAt < 68) return; // ~14 FPS inference cap
+      if (now - this.lastSegSentAt < 65) return;
       if (typeof createImageBitmap !== 'function') return;
 
       this.segBusy = true;
@@ -133,13 +203,19 @@
       this.hasInpaint = false;
       this.hasCleanPlate = false;
       this.cleanCaptureActive = false;
+      this.autoCleanDone = false;
+      this.autoCleanStreak = 0;
       this.cleanFrames = [];
       this.bgVar.fill(180);
       this.bgConfidence.fill(0);
       this.everMoved.fill(0);
+      this.fullAtlasInit.fill(0);
       this.mask.fill(0);
       this.removeMask.fill(0);
       this.softAlpha.fill(0);
+      this.flowAnchorProc = null;
+      this.flowDx = 0;
+      this.flowDy = 0;
     }
 
     startCleanRoomCapture() {
@@ -153,36 +229,43 @@
       return Math.min(1, this.cleanFrames.length / this.cleanTargetFrames);
     }
 
-    _processCleanCapture(data, useMl) {
-      if (!this.cleanCaptureActive) return;
+    _captureCleanFrameFullRes(videoEl, useMl) {
       if (useMl) {
         let fgPixels = 0;
         for (let i = 0; i < this.n; i++) {
-          if (this.mlMask[i] > 0.25) fgPixels++;
+          if (this.mlMask[i] > 0.22) fgPixels++;
         }
-        if (fgPixels / this.n > 0.05) return; // Wait until user steps out of frame
+        if (fgPixels / this.n > 0.045) return false;
       }
 
-      const snap = new Uint8ClampedArray(data);
-      this.cleanFrames.push(snap);
+      this.liveFullCtx.drawImage(videoEl, 0, 0, this.fullW, this.fullH);
+      const fullImg = this.liveFullCtx.getImageData(0, 0, this.fullW, this.fullH);
+      this.cleanFrames.push(new Uint8ClampedArray(fullImg.data));
+
       if (this.cleanFrames.length >= this.cleanTargetFrames) {
         this._buildTemporalMedianCleanPlate();
         this.cleanCaptureActive = false;
+        this.autoCleanDone = true;
         this.cleanFrames = [];
         this.hasCleanPlate = true;
+        return true;
       }
+      return false;
     }
 
     _buildTemporalMedianCleanPlate() {
-      const { procW, procH, n, cleanFrames, bgImageData } = this;
-      const out = bgImageData.data;
+      const { fullW, fullH, fullN, cleanFrames, cleanPlateCtx, bgCtx } = this;
       const count = cleanFrames.length;
+      if (count === 0) return;
+
+      const outImg = cleanPlateCtx.createImageData(fullW, fullH);
+      const out = outImg.data;
       const bufR = new Uint8Array(count);
       const bufG = new Uint8Array(count);
       const bufB = new Uint8Array(count);
       const mid = count >> 1;
 
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < fullN; i++) {
         const p = i * 4;
         for (let k = 0; k < count; k++) {
           bufR[k] = cleanFrames[k][p];
@@ -197,21 +280,118 @@
         out[p + 2] = bufB[mid];
         out[p + 3] = 255;
       }
-      this.cleanPlateCtx.putImageData(bgImageData, 0, 0);
-      this.bgCtx.putImageData(bgImageData, 0, 0);
+      cleanPlateCtx.putImageData(outImg, 0, 0);
+      bgCtx.putImageData(outImg, 0, 0);
+      // Also seed fullAtlasData with the crisp clean plate
+      this.fullAtlasData.data.set(out);
+      this.fullAtlasInit.fill(1);
+      this.fullAtlasCtx.putImageData(this.fullAtlasData, 0, 0);
+      this.bgConfidence.fill(1);
     }
 
     getLearningProgress() {
       return Math.min(1, this.frameCount / this.learningFrames);
     }
 
-    processFrame(videoEl, now = performance.now()) {
+    /**
+     * Harvests crisp full-resolution original pixels into the Temporal Background Atlas
+     * wherever ML confirms empty background (bgConfidence > 0.25 and mask == 0).
+     */
+    _harvestFullResAtlas(videoEl) {
+      const { fullW, fullH, procW, procH, mask, mlMask, mlReady, bgConfidence, fullAtlasData, fullAtlasInit } = this;
+      this.liveFullCtx.drawImage(videoEl, 0, 0, fullW, fullH);
+      const liveData = this.liveFullCtx.getImageData(0, 0, fullW, fullH).data;
+      const atlas = fullAtlasData.data;
+
+      const sxScale = procW / fullW;
+      const syScale = procH / fullH;
+
+      for (let y = 0; y < fullH; y++) {
+        const py = Math.min(procH - 1, (y * syScale) | 0);
+        const pRow = py * procW;
+        const fRow = y * fullW;
+        for (let x = 0; x < fullW; x++) {
+          const px = Math.min(procW - 1, (x * sxScale) | 0);
+          const pi = pRow + px;
+          // Strictly harvest ONLY confirmed static background (never person or halo)
+          const isClearBg = mlReady
+            ? (mask[pi] === 0 && mlMask[pi] < 0.06 && bgConfidence[pi] > 0.2)
+            : (mask[pi] === 0 && !this.everMoved[pi] && bgConfidence[pi] > 0.25);
+
+          if (!isClearBg) continue;
+
+          const fi = fRow + x;
+          const p = fi * 4;
+          if (!fullAtlasInit[fi]) {
+            atlas[p] = liveData[p];
+            atlas[p + 1] = liveData[p + 1];
+            atlas[p + 2] = liveData[p + 2];
+            atlas[p + 3] = 255;
+            fullAtlasInit[fi] = 1;
+          } else {
+            // Fast integer EMA (~12% blend) preserves sharp textures while adapting lighting
+            atlas[p] = ((atlas[p] * 7 + liveData[p]) >> 3);
+            atlas[p + 1] = ((atlas[p + 1] * 7 + liveData[p + 1]) >> 3);
+            atlas[p + 2] = ((atlas[p + 2] * 7 + liveData[p + 2]) >> 3);
+            atlas[p + 3] = 255;
+          }
+        }
+      }
+    }
+
+    /**
+     * Joint edge-aware refinement: snaps softAlpha boundaries to actual RGB edges
+     * in procData so hair, shoulders, and arms have crisp, natural transitions.
+     */
+    _refineMaskEdges(data, useMl) {
+      const { procW, procH, n, mlMask, mask, softAlpha } = this;
+      for (let i = 0; i < n; i++) {
+        const target = useMl ? Math.max(mlMask[i], mask[i] / 255) : (mask[i] / 255);
+        softAlpha[i] = softAlpha[i] * 0.35 + target * 0.65;
+      }
+
+      // 1-pass joint-bilateral refinement on boundary pixels (0.08 < softAlpha < 0.92)
+      const refined = new Float32Array(softAlpha);
+      for (let y = 1; y < procH - 1; y++) {
+        const row = y * procW;
+        for (let x = 1; x < procW - 1; x++) {
+          const idx = row + x;
+          const a = softAlpha[idx];
+          if (a <= 0.08 || a >= 0.92) continue;
+
+          const p = idx * 4;
+          const cr = data[p], cg = data[p + 1], cb = data[p + 2];
+          let wSum = 1.0;
+          let aSum = a;
+
+          const neighbors = [idx - 1, idx + 1, idx - procW, idx + procW];
+          for (let k = 0; k < 4; k++) {
+            const ni = neighbors[k];
+            const np = ni * 4;
+            const dr = data[np] - cr;
+            const dg = data[np + 1] - cg;
+            const db = data[np + 2] - cb;
+            const distSq = dr * dr + dg * dg + db * db;
+            const w = Math.exp(-distSq / 650);
+            wSum += w;
+            aSum += softAlpha[ni] * w;
+          }
+          refined[idx] = aSum / wSum;
+        }
+      }
+      softAlpha.set(refined);
+    }
+
+    processFrame(videoEl, now = performance.now(), state = 'normal') {
+      if (videoEl.videoWidth && videoEl.videoHeight) {
+        this.ensureFullResolution(videoEl.videoWidth, videoEl.videoHeight);
+      }
+
       const { procW, procH, n } = this;
       this.procCtx.drawImage(videoEl, 0, 0, procW, procH);
       const imgData = this.procCtx.getImageData(0, 0, procW, procH);
       const data = imgData.data;
 
-      // Dispatch async ML segmentation with backpressure
       this._maybeDispatchSeg(now);
 
       let lumaSum = 0;
@@ -239,7 +419,6 @@
         }
         this.initialized = true;
         this.frameCount = 1;
-        if (!this.hasInpaint) this._syncBgCanvas();
         return { procData: data, mask: this.mask, softAlpha: this.softAlpha, procW, procH };
       }
 
@@ -249,6 +428,7 @@
       let movedCount = 0;
       const frameMoved = new Uint8Array(n);
       let skinSumX = 0, skinSumY = 0, skinCount = 0;
+      let mlFgCount = 0;
 
       for (let y = 0; y < procH; y++) {
         const row = y * procW;
@@ -280,23 +460,21 @@
           }
 
           if (useMl) {
-            // Hysteresis on floating-point ML confidence mask [0..1]
             const conf = this.mlMask[i];
+            if (conf > 0.25) mlFgCount++;
             const wasFg = this.mask[i] > 128;
-            const isFg = wasFg ? conf > 0.35 : conf > 0.58;
+            const isFg = wasFg ? conf > 0.30 : conf > 0.52;
             this.mask[i] = isFg ? 255 : 0;
 
-            // Update Temporal Background Atlas ONLY where ML strongly confirms empty room (< 0.08)
-            if (conf < 0.08 && motion < 10) {
-              const alpha = this.bgConfidence[i] < 0.3 ? 0.12 : 0.03;
+            if (conf < 0.06 && motion < 12) {
+              const alpha = this.bgConfidence[i] < 0.3 ? 0.14 : 0.04;
               this.bgMean[q] += alpha * dr;
               this.bgMean[q + 1] += alpha * dg;
               this.bgMean[q + 2] += alpha * db;
               this.bgVar[i] = Math.max(80, Math.min(900, this.bgVar[i] * (1 - alpha) + colorDistSq * alpha));
-              this.bgConfidence[i] = Math.min(1, this.bgConfidence[i] + 0.04);
+              this.bgConfidence[i] = Math.min(1, this.bgConfidence[i] + 0.05);
             }
           } else {
-            // Heuristic fallback while ML warms up
             const lumDiff = Math.abs((r + g + b) - (this.bgMean[q] + this.bgMean[q + 1] + this.bgMean[q + 2])) * 0.333;
             const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
             const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
@@ -330,11 +508,9 @@
         }
       }
 
-      // Only apply portrait ellipse fallback when ML is not yet active
       if (!useMl) {
         const faceX = skinCount > 20 ? skinSumX / skinCount : procW * 0.5;
         const faceY = skinCount > 20 ? skinSumY / skinCount : procH * 0.42;
-
         for (let y = 0; y < procH; y++) {
           const row = y * procW;
           for (let x = 0; x < procW; x++) {
@@ -360,20 +536,117 @@
       }
 
       this._morphClean();
+      this._refineMaskEdges(data, useMl);
 
-      for (let i = 0; i < n; i++) {
-        const target = useMl ? Math.max(this.mlMask[i], this.mask[i] / 255) : (this.mask[i] / 255);
-        this.softAlpha[i] = this.softAlpha[i] * 0.4 + target * 0.6;
+      // Harvest full-res background pixels every 4th frame while not vanished
+      if (state === 'normal' || state === 'recording_loop' || state === 'looping') {
+        if (this.frameCount % 4 === 0) {
+          this._harvestFullResAtlas(videoEl);
+        }
+      }
+
+      // Auto Clean Plate Capture when room is empty at meeting start
+      if (!this.autoCleanDone && !this.cleanCaptureActive && useMl && state === 'normal') {
+        if (mlFgCount / n < 0.04) {
+          this.autoCleanStreak++;
+          if (this.autoCleanStreak >= 4) {
+            this.startCleanRoomCapture();
+          }
+        } else {
+          this.autoCleanStreak = 0;
+        }
       }
 
       if (this.cleanCaptureActive) {
-        this._processCleanCapture(data, useMl);
+        this._captureCleanFrameFullRes(videoEl, useMl);
       }
 
-      if (!this.hasInpaint && !this.hasCleanPlate) {
-        this._syncBgCanvas();
+      // Track camera shift via block-matching optical flow while vanished
+      if (state === 'vanished') {
+        this._updateOpticalFlow(data);
+      } else {
+        this.flowAnchorProc = null;
+        this.flowDx = 0;
+        this.flowDy = 0;
       }
+
       return { procData: data, mask: this.mask, softAlpha: this.softAlpha, procW, procH, hands: this.latestHands };
+    }
+
+    /**
+     * Sparse block-matching optical flow on static outer-edge background blocks
+     * to stabilize the reconstructed room if the camera/laptop shifts slightly.
+     */
+    _updateOpticalFlow(procData) {
+      const { procW, procH, removeMask } = this;
+      if (!this.flowAnchorProc) {
+        this.flowAnchorProc = new Uint8ClampedArray(procData);
+        this.flowDx = 0;
+        this.flowDy = 0;
+        return;
+      }
+
+      const anchor = this.flowAnchorProc;
+      const bw = 12, bh = 12;
+      const sampleBlocks = [
+        [6, 6],
+        [procW - 18, 6],
+        [6, Math.floor(procH * 0.4)],
+        [procW - 18, Math.floor(procH * 0.4)],
+      ];
+
+      let sumDx = 0, sumDy = 0, validBlocks = 0;
+      for (let b = 0; b < sampleBlocks.length; b++) {
+        const bx = sampleBlocks[b][0];
+        const by = sampleBlocks[b][1];
+        // Skip block if inside person removal mask
+        let masked = false;
+        for (let y = by; y < by + bh; y += 3) {
+          for (let x = bx; x < bx + bw; x += 3) {
+            if (removeMask[y * procW + x]) { masked = true; break; }
+          }
+          if (masked) break;
+        }
+        if (masked) continue;
+
+        let bestDx = 0, bestDy = 0, bestSad = Infinity;
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            let sad = 0;
+            for (let y = 0; y < bh; y += 2) {
+              const ay = by + y;
+              const cy = Math.max(0, Math.min(procH - 1, ay + dy));
+              for (let x = 0; x < bw; x += 2) {
+                const ax = bx + x;
+                const cx = Math.max(0, Math.min(procW - 1, ax + dx));
+                const ap = (ay * procW + ax) * 4;
+                const cp = (cy * procW + cx) * 4;
+                sad +=
+                  Math.abs(anchor[ap] - procData[cp]) +
+                  Math.abs(anchor[ap + 1] - procData[cp + 1]) +
+                  Math.abs(anchor[ap + 2] - procData[cp + 2]);
+              }
+            }
+            if (sad < bestSad) {
+              bestSad = sad;
+              bestDx = dx;
+              bestDy = dy;
+            }
+          }
+        }
+        sumDx += bestDx;
+        sumDy += bestDy;
+        validBlocks++;
+      }
+
+      if (validBlocks > 0) {
+        const scaleX = this.fullW / procW;
+        const scaleY = this.fullH / procH;
+        const targetDx = (sumDx / validBlocks) * scaleX;
+        const targetDy = (sumDy / validBlocks) * scaleY;
+        this.flowDx = this.flowDx * 0.7 + targetDx * 0.3;
+        this.flowDy = this.flowDy * 0.7 + targetDy * 0.3;
+      }
     }
 
     _morphClean() {
@@ -412,11 +685,10 @@
 
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
-      // Conservative privacy mask: include low-confidence hair/shoulder/chair halo (ml > 0.16)
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.16) ? 255 : 0;
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.14) ? 255 : 0;
       }
-      const r = Math.max(8, Math.round(procW * 0.055)); // ~9px at 160w -> completely clears halo
+      const r = Math.max(6, Math.round(procW * 0.042));
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
@@ -439,117 +711,164 @@
       }
     }
 
-    _syncBgCanvas() {
-      const { n, bgImageData, bgMean } = this;
-      const d = bgImageData.data;
-      for (let i = 0; i < n; i++) {
-        const p = i * 4;
-        const q = i * 3;
-        d[p] = bgMean[q];
-        d[p + 1] = bgMean[q + 1];
-        d[p + 2] = bgMean[q + 2];
-        d[p + 3] = 255;
-      }
-      this.bgCtx.putImageData(bgImageData, 0, 0);
-    }
-
     /**
-     * Reconstructs the empty room using:
-     * 1) Live background pixels where removeMask == 0
-     * 2) High-confidence Temporal Background Atlas pixels where previously observed
-     * 3) Horizontal scanline interpolation + vertical smoothing for remaining holes
+     * Reconstructs the empty room at FULL CAMERA RESOLUTION:
+     * 1) If Clean Plate exists, uses the crisp temporal median clean plate.
+     * 2) Otherwise prioritizes 100% original live background pixels (removeMask == 0)
+     *    and 100% original harvested full-res Temporal Atlas pixels (fullAtlasInit == 1).
+     * 3) For remaining never-seen holes, performs structure-preserving multi-directional
+     *    boundary continuation + non-repeating micro-texture transfer (no heavy blur).
      */
-    buildEmptyRoom(currentProcData) {
+    buildEmptyRoom(videoEl) {
       if (this.hasCleanPlate) {
-        this.bgCtx.drawImage(this.cleanPlateCanvas, 0, 0);
+        this.bgCtx.drawImage(this.cleanPlateCanvas, 0, 0, this.fullW, this.fullH);
         this.hasInpaint = true;
         return;
       }
-      const { procW, procH, n, removeMask, bgMean, bgConfidence, inpaintedRGBA } = this;
+
+      if (videoEl) {
+        this.liveFullCtx.drawImage(videoEl, 0, 0, this.fullW, this.fullH);
+      }
+
       this._dilateRemoveMask();
 
-      const known = new Uint8Array(n);
+      const {
+        fullW, fullH, fullN, procW, procH,
+        removeMask, bgConfidence, fullAtlasData, fullAtlasInit,
+        liveFullCtx, bgCtx,
+      } = this;
 
-      for (let i = 0; i < n; i++) {
-        const p = i * 4;
-        const q = i * 3;
-        if (removeMask[i] === 0) {
-          inpaintedRGBA[p] = currentProcData ? currentProcData[p] : bgMean[q];
-          inpaintedRGBA[p + 1] = currentProcData ? currentProcData[p + 1] : bgMean[q + 1];
-          inpaintedRGBA[p + 2] = currentProcData ? currentProcData[p + 2] : bgMean[q + 2];
-          inpaintedRGBA[p + 3] = 255;
-          known[i] = 1;
-        } else if (bgConfidence[i] >= 0.55) {
-          // Real previously-observed empty room behind the person!
-          inpaintedRGBA[p] = bgMean[q];
-          inpaintedRGBA[p + 1] = bgMean[q + 1];
-          inpaintedRGBA[p + 2] = bgMean[q + 2];
-          inpaintedRGBA[p + 3] = 255;
-          known[i] = 1;
-        } else {
-          inpaintedRGBA[p] = bgMean[q];
-          inpaintedRGBA[p + 1] = bgMean[q + 1];
-          inpaintedRGBA[p + 2] = bgMean[q + 2];
-          inpaintedRGBA[p + 3] = 255;
-          known[i] = 0;
+      const liveData = liveFullCtx.getImageData(0, 0, fullW, fullH).data;
+      const atlas = fullAtlasData.data;
+      const outImg = bgCtx.createImageData(fullW, fullH);
+      const out = outImg.data;
+      const known = new Uint8Array(fullN);
+
+      const sxScale = procW / fullW;
+      const syScale = procH / fullH;
+
+      // Step 1: Copy original crisp pixels wherever available
+      for (let y = 0; y < fullH; y++) {
+        const py = Math.min(procH - 1, (y * syScale) | 0);
+        const pRow = py * procW;
+        const fRow = y * fullW;
+        for (let x = 0; x < fullW; x++) {
+          const px = Math.min(procW - 1, (x * sxScale) | 0);
+          const pi = pRow + px;
+          const fi = fRow + x;
+          const p = fi * 4;
+
+          if (removeMask[pi] === 0) {
+            out[p] = liveData[p];
+            out[p + 1] = liveData[p + 1];
+            out[p + 2] = liveData[p + 2];
+            out[p + 3] = 255;
+            known[fi] = 1;
+          } else if (fullAtlasInit[fi] && bgConfidence[pi] >= 0.45) {
+            out[p] = atlas[p];
+            out[p + 1] = atlas[p + 1];
+            out[p + 2] = atlas[p + 2];
+            out[p + 3] = 255;
+            known[fi] = 1;
+          } else {
+            out[p + 3] = 255;
+            known[fi] = 0;
+          }
         }
       }
 
-      for (let y = 0; y < procH; y++) {
-        const row = y * procW;
-        let x = 0;
-        while (x < procW) {
-          if (known[row + x]) {
-            x++;
-            continue;
+      // Step 2: Structure-preserving multi-directional fill for remaining never-seen holes
+      // Compute vertical boundary colors (top & bottom of each hole column) and horizontal (left & right)
+      const vertRGBA = new Uint8ClampedArray(fullN * 4);
+      const hasVert = new Uint8Array(fullN);
+
+      for (let x = 0; x < fullW; x++) {
+        let y = 0;
+        while (y < fullH) {
+          if (known[y * fullW + x]) { y++; continue; }
+          const startY = y;
+          while (y < fullH && !known[y * fullW + x]) y++;
+          const endY = y - 1;
+          const hasTop = startY > 0;
+          const hasBot = endY < fullH - 1;
+          if (!hasTop && !hasBot) continue;
+
+          const tp = ((hasTop ? startY - 1 : endY + 1) * fullW + x) * 4;
+          const bp = ((hasBot ? endY + 1 : startY - 1) * fullW + x) * 4;
+          const spanY = Math.max(1, endY - startY + 1);
+          for (let ky = startY; ky <= endY; ky++) {
+            const t = (ky - startY + 1) / (spanY + 1);
+            const fi = ky * fullW + x;
+            const p = fi * 4;
+            vertRGBA[p] = out[tp] * (1 - t) + out[bp] * t;
+            vertRGBA[p + 1] = out[tp + 1] * (1 - t) + out[bp + 1] * t;
+            vertRGBA[p + 2] = out[tp + 2] * (1 - t) + out[bp + 2] * t;
+            hasVert[fi] = 1;
           }
+        }
+      }
+
+      for (let y = 0; y < fullH; y++) {
+        const row = y * fullW;
+        let x = 0;
+        while (x < fullW) {
+          if (known[row + x]) { x++; continue; }
           const startX = x;
-          while (x < procW && !known[row + x]) x++;
+          while (x < fullW && !known[row + x]) x++;
           const endX = x - 1;
-
           const hasLeft = startX > 0;
-          const hasRight = endX < procW - 1;
-          if (!hasLeft && !hasRight) continue;
-
+          const hasRight = endX < fullW - 1;
+          const spanX = Math.max(1, endX - startX + 1);
           const lp = (row + (hasLeft ? startX - 1 : endX + 1)) * 4;
           const rp = (row + (hasRight ? endX + 1 : startX - 1)) * 4;
-          const span = Math.max(1, endX - startX + 1);
 
           for (let kx = startX; kx <= endX; kx++) {
-            const t = (kx - startX + 1) / (span + 1);
-            const p = (row + kx) * 4;
-            const grain = (((row + kx) * 1103515245 + 12345) & 7) - 3.5;
-            inpaintedRGBA[p] = Math.max(0, Math.min(255, inpaintedRGBA[lp] * (1 - t) + inpaintedRGBA[rp] * t + grain));
-            inpaintedRGBA[p + 1] = Math.max(0, Math.min(255, inpaintedRGBA[lp + 1] * (1 - t) + inpaintedRGBA[rp + 1] * t + grain));
-            inpaintedRGBA[p + 2] = Math.max(0, Math.min(255, inpaintedRGBA[lp + 2] * (1 - t) + inpaintedRGBA[rp + 2] * t + grain));
-            known[row + kx] = 1;
+            const fi = row + kx;
+            const p = fi * 4;
+            const t = (kx - startX + 1) / (spanX + 1);
+            const hr = out[lp] * (1 - t) + out[rp] * t;
+            const hg = out[lp + 1] * (1 - t) + out[rp + 1] * t;
+            const hb = out[lp + 2] * (1 - t) + out[rp + 2] * t;
+
+            // Blend vertical & horizontal estimates weighted by proximity to edges
+            // Prefer vertical continuation for curtains/walls when vertical boundary exists
+            if (hasVert[fi] && (hasLeft || hasRight)) {
+              const wV = 0.65;
+              const wH = 0.35;
+              out[p] = vertRGBA[p] * wV + hr * wH;
+              out[p + 1] = vertRGBA[p + 1] * wV + hg * wH;
+              out[p + 2] = vertRGBA[p + 2] * wV + hb * wH;
+            } else if (hasVert[fi]) {
+              out[p] = vertRGBA[p];
+              out[p + 1] = vertRGBA[p + 1];
+              out[p + 2] = vertRGBA[p + 2];
+            } else {
+              out[p] = hr;
+              out[p + 1] = hg;
+              out[p + 2] = hb;
+            }
+
+            // Transfer natural micro-texture from nearest clean side pixel without stretching
+            const srcX = kx - startX < endX - kx
+              ? Math.max(0, startX - 4 - ((kx - startX) & 7))
+              : Math.min(fullW - 1, endX + 4 + ((endX - kx) & 7));
+            const sp = (row + srcX) * 4;
+            const sBase = Math.max(0, Math.min(fullW - 1, srcX > startX ? endX + 1 : startX - 1));
+            const bp2 = (row + sBase) * 4;
+            const texR = (out[sp] - out[bp2]) * 0.35;
+            const texG = (out[sp + 1] - out[bp2 + 1]) * 0.35;
+            const texB = (out[sp + 2] - out[bp2 + 2]) * 0.35;
+
+            out[p] = Math.max(0, Math.min(255, out[p] + texR));
+            out[p + 1] = Math.max(0, Math.min(255, out[p + 1] + texG));
+            out[p + 2] = Math.max(0, Math.min(255, out[p + 2] + texB));
+            out[p + 3] = 255;
+            known[fi] = 1;
           }
         }
       }
 
-      const smoothed = new Uint8ClampedArray(inpaintedRGBA);
-      for (let pass = 0; pass < 3; pass++) {
-        for (let y = 1; y < procH - 1; y++) {
-          const row = y * procW;
-          for (let x = 1; x < procW - 1; x++) {
-            const idx = row + x;
-            if (removeMask[idx] === 0 || bgConfidence[idx] >= 0.55) continue;
-            const p = idx * 4;
-            const pu = (idx - procW) * 4;
-            const pd = (idx + procW) * 4;
-            const pl = (idx - 1) * 4;
-            const pr = (idx + 1) * 4;
-            smoothed[p] = (inpaintedRGBA[p] * 2 + inpaintedRGBA[pu] + inpaintedRGBA[pd] + inpaintedRGBA[pl] + inpaintedRGBA[pr]) / 6;
-            smoothed[p + 1] = (inpaintedRGBA[p + 1] * 2 + inpaintedRGBA[pu + 1] + inpaintedRGBA[pd + 1] + inpaintedRGBA[pl + 1] + inpaintedRGBA[pr + 1]) / 6;
-            smoothed[p + 2] = (inpaintedRGBA[p + 2] * 2 + inpaintedRGBA[pu + 2] + inpaintedRGBA[pd + 2] + inpaintedRGBA[pl + 2] + inpaintedRGBA[pr + 2]) / 6;
-          }
-        }
-        inpaintedRGBA.set(smoothed);
-      }
-
-      const d = this.bgImageData.data;
-      d.set(inpaintedRGBA);
-      this.bgCtx.putImageData(this.bgImageData, 0, 0);
+      bgCtx.putImageData(outImg, 0, 0);
       this.hasInpaint = true;
     }
 
@@ -557,7 +876,10 @@
       targetCtx.save();
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.imageSmoothingQuality = 'high';
-      targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
+      // Apply optical flow stabilization offset so camera nudges don't flicker or jump
+      const ox = Math.max(-18, Math.min(18, this.flowDx));
+      const oy = Math.max(-18, Math.min(18, this.flowDy));
+      targetCtx.drawImage(this.bgCanvas, ox, oy, width, height);
       targetCtx.restore();
     }
   }

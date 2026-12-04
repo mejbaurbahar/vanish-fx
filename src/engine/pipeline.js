@@ -228,7 +228,7 @@
       const durationMs = Math.max(500, (this.settings.dustDuration || 2.2) * 1000);
       if (this.state === 'normal' || this.state === 'returning') {
         if (this.lastFrame) {
-          this.bgModel.buildEmptyRoom(this.lastFrame.procData);
+          this.bgModel.buildEmptyRoom(this.video);
           const dustAlpha = new Float32Array(this.bgModel.n);
           for (let i = 0; i < dustAlpha.length; i++) {
             dustAlpha[i] = Math.max(this.lastFrame.softAlpha[i], this.bgModel.removeMask[i] / 255);
@@ -330,7 +330,7 @@
             this.canvas.height = this.height;
           }
 
-          const frameInfo = this.bgModel.processFrame(this.video, now);
+          const frameInfo = this.bgModel.processFrame(this.video, now, this.state);
           this.lastFrame = frameInfo;
 
           const isTransitioning = this.state === 'vanishing' || this.state === 'returning' || this.state === 'recording_loop';
