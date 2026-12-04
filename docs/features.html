@@ -3,84 +3,62 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Features · Vanish FX – AI Camera Effects</title>
+  <title>Features · Vanish FX® – AI Camera Effects</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Smooch+Sans:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Mona+Sans:wght@500;600;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="nav-drawer" id="navDrawer">
-    <button class="circle-btn nav-close" id="menuClose" aria-label="Close menu">✕</button>
-    <a href="index.html">HOME</a>
-    <a href="features.html" class="active">FEATURES</a>
-    <a href="download.html">DOWNLOAD</a>
-    <a href="about.html">ABOUT</a>
-    <a href="legal.html">PRIVACY &amp; LEGAL</a>
-  </div>
-
-  <div class="ticker">
-    <div class="ticker-track">
-      <span>VANISH FX FEATURES</span><span>∞</span><span>MEDIAPIPE + WEBGL2</span><span>∞</span><span>100% LOCAL AI</span><span>∞</span>
-      <span>VANISH FX FEATURES</span><span>∞</span><span>MEDIAPIPE + WEBGL2</span><span>∞</span><span>100% LOCAL AI</span><span>∞</span>
+  <section class="hero-hills compact">
+    <a class="top-brand" href="index.html">VANISH FX®</a>
+    <div class="hero-center">
+      <h1 class="hero-display" style="font-size:clamp(44px,8vw,86px);">FEATURES THAT<br />FEEL LIKE MAGIC</h1>
     </div>
-  </div>
+    <div></div>
+  </section>
 
-  <div class="shell">
-    <section class="hero-frame compact">
-      <nav class="nav">
-        <a class="circle-btn" href="index.html" title="Home">∞</a>
-        <button class="circle-btn" id="menuToggle" title="Menu">☰</button>
-      </nav>
-      <div class="hero-center">
-        <h1 class="hero-title" style="font-size:clamp(64px,14vw,148px);">FEATURES</h1>
-        <p class="tagline" style="font-size:clamp(18px,2.5vw,28px);">Built for Google Meet, Teams, Zoom &amp; any browser call.</p>
-      </div>
-      <div></div>
-    </section>
-
-    <section class="section-band">
-      <div class="container">
-        <div class="grid">
-          <div class="card reveal">
-            <h3>1. HAND &amp; AUDIO FUSION</h3>
-            <p>Uses local MediaPipe HandLandmarker (21 landmarks, thumb-middle pinch-release velocity) paired with spectral centroid &amp; ZCR audio verification.</p>
-          </div>
-          <div class="card reveal">
-            <h3>2. WEBGL2 DUST ENGINE</h3>
-            <p>8,000+ GPU-instanced particles with curl turbulence, ember edge shimmer, 4 directions (Right, Left, Up, Swirl), and deterministic return.</p>
-          </div>
-          <div class="card reveal">
-            <h3>3. CLEAN ROOM PLATE</h3>
-            <p>1-click 3-second temporal median room capture removes your silhouette 100% cleanly with zero halo or vertical smudge.</p>
-          </div>
-          <div class="card reveal">
-            <h3>4. POSE LOOP (3S–10S)</h3>
-            <p>Continuously buffers natural blinks &amp; breathing, picks best-matching loop boundaries, and cross-fades back smoothly in 850ms.</p>
-          </div>
-          <div class="card reveal">
-            <h3>5. FLOATING VANISH HUD</h3>
-            <p>Draggable Shadow DOM pill inside every call with live hand/mic meters, trigger mode cards, and instant controls.</p>
-          </div>
-          <div class="card reveal">
-            <h3>6. STRICT PRIVACY</h3>
-            <p>Zero external servers, zero video uploads. All segmentation, hand tracking, and rendering execute inside your browser.</p>
-          </div>
+  <section class="grid-section">
+    <div class="container">
+      <div class="pinned-grid reveal">
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">01</div>
+          <h3>Hand &amp; Audio Fusion</h3>
+          <p>MediaPipe HandLandmarker (21 landmarks) + spectral centroid &amp; ZCR audio verification strictly isolates Finger Snap, Clap, Wave, or Hotkey.</p>
+        </div>
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">02</div>
+          <h3>WebGL2 Dust Engine</h3>
+          <p>8,000+ GPU-instanced particles with curl turbulence, ember edge shimmer, and 4 directions (Right, Left, Up, Swirl).</p>
+        </div>
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">03</div>
+          <h3>Clean Room Plate</h3>
+          <p>1-click 3-second temporal median room capture removes your silhouette 100% cleanly with zero halo.</p>
+        </div>
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">04</div>
+          <h3>Pose Loop (3s–10s)</h3>
+          <p>Rolling natural activity buffer with eye blinks, posture matching, and an invisible 850ms cross-fade return.</p>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <footer>
-      <div class="footer-links">
-        <a href="index.html">Home</a>
-        <a href="features.html">Features</a>
-        <a href="download.html">Download</a>
-        <a href="about.html">About</a>
-        <a href="legal.html">Privacy &amp; Support</a>
-      </div>
-      Vanish FX – AI Camera Effects · Developed by <a href="https://sqatesting.com" target="_blank">sqatesting.com</a>
-    </footer>
-  </div>
+  <footer>
+    Vanish FX® – AI Camera Effects · Developed by <a href="https://sqatesting.com" target="_blank">sqatesting.com</a>
+  </footer>
+
+  <nav class="mac-dock" aria-label="Primary Navigation">
+    <a class="dock-item" href="index.html" title="Home"><img src="assets/creatie/dock-1.png" alt="Home" /></a>
+    <a class="dock-item active" href="features.html" title="Features"><img src="assets/creatie/dock-2.png" alt="Features" /></a>
+    <a class="dock-item" href="download.html" title="Download"><img src="assets/creatie/dock-3.png" alt="Download" /></a>
+    <a class="dock-item" href="legal.html" title="Privacy & Support"><img src="assets/creatie/dock-4.png" alt="Support" /><span class="dock-badge">1</span></a>
+  </nav>
   <script src="app.js"></script>
 </body>
 </html>

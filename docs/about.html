@@ -3,67 +3,50 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About · Vanish FX – AI Camera Effects</title>
+  <title>About · Vanish FX® – AI Camera Effects</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@500;600;700;800&family=Smooch+Sans:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Mona+Sans:wght@500;600;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="nav-drawer" id="navDrawer">
-    <button class="circle-btn nav-close" id="menuClose" aria-label="Close menu">✕</button>
-    <a href="index.html">HOME</a>
-    <a href="features.html">FEATURES</a>
-    <a href="download.html">DOWNLOAD</a>
-    <a href="about.html" class="active">ABOUT</a>
-    <a href="legal.html">PRIVACY &amp; LEGAL</a>
-  </div>
-
-  <div class="ticker">
-    <div class="ticker-track">
-      <span>DEVELOPED BY SQATESTING.COM</span><span>∞</span><span>VANISH FX</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
-      <span>DEVELOPED BY SQATESTING.COM</span><span>∞</span><span>VANISH FX</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
+  <section class="hero-hills compact">
+    <a class="top-brand" href="index.html">VANISH FX®</a>
+    <div class="hero-center">
+      <h1 class="hero-display" style="font-size:clamp(44px,8vw,86px);">DEVELOPED BY<br />SQATESTING.COM</h1>
     </div>
-  </div>
+    <div></div>
+  </section>
 
-  <div class="shell">
-    <section class="hero-frame compact">
-      <nav class="nav">
-        <a class="circle-btn" href="index.html" title="Home">∞</a>
-        <button class="circle-btn" id="menuToggle" title="Menu">☰</button>
-      </nav>
-      <div class="hero-center">
-        <h1 class="hero-title" style="font-size:clamp(64px,14vw,148px);">ABOUT</h1>
-        <p class="tagline" style="font-size:clamp(18px,2.5vw,28px);">Developed by sqatesting.com</p>
-      </div>
-      <div></div>
-    </section>
-
-    <section class="section-band">
-      <div class="container">
-        <div class="card reveal">
-          <h3>BUILT BY SQATESTING.COM</h3>
-          <p style="margin-bottom:14px;">
-            <strong>Vanish FX – AI Camera Effects</strong> is built by <a href="https://sqatesting.com" target="_blank" style="color:var(--cobalt);">sqatesting.com</a> to bring cinema-grade, privacy-first camera effects directly into browser video calls.
-          </p>
-          <p>
-            Powered by WebGL2, Web Audio API, and locally bundled MediaPipe WASM/TFLite models (Apache-2.0), every frame is processed 100% on your own machine.
-          </p>
+  <section class="grid-section">
+    <div class="container">
+      <div class="pinned-grid reveal">
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">100%</div>
+          <h3>Browser-Native AI</h3>
+          <p>Built by sqatesting.com with WebGL2, Web Audio API, and locally bundled MediaPipe WASM/TFLite models.</p>
+        </div>
+        <div class="pinned-card">
+          <span class="card-pin"></span><span class="dog-ear"></span>
+          <div class="stat">0 KB</div>
+          <h3>Cloud Video Uploads</h3>
+          <p>Every camera frame and audio sample stays inside your browser tab — zero remote servers or tracking.</p>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <footer>
-      <div class="footer-links">
-        <a href="index.html">Home</a>
-        <a href="features.html">Features</a>
-        <a href="download.html">Download</a>
-        <a href="about.html">About</a>
-        <a href="legal.html">Privacy &amp; Support</a>
-      </div>
-      Vanish FX – AI Camera Effects · Developed by <a href="https://sqatesting.com" target="_blank">sqatesting.com</a>
-    </footer>
-  </div>
+  <footer>
+    Vanish FX® – AI Camera Effects · Developed by <a href="https://sqatesting.com" target="_blank">sqatesting.com</a>
+  </footer>
+
+  <nav class="mac-dock" aria-label="Primary Navigation">
+    <a class="dock-item" href="index.html" title="Home"><img src="assets/creatie/dock-1.png" alt="Home" /></a>
+    <a class="dock-item" href="features.html" title="Features"><img src="assets/creatie/dock-2.png" alt="Features" /></a>
+    <a class="dock-item" href="download.html" title="Download"><img src="assets/creatie/dock-3.png" alt="Download" /></a>
+    <a class="dock-item" href="legal.html" title="Privacy & Support"><img src="assets/creatie/dock-4.png" alt="Support" /><span class="dock-badge">1</span></a>
+  </nav>
   <script src="app.js"></script>
 </body>
 </html>

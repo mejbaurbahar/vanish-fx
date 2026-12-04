@@ -16,25 +16,17 @@
 
   const detEl = document.getElementById('detectedBrowser');
   const btn = document.getElementById('smartInstallBtn');
+  const stackTitle = document.getElementById('stackStoreTitle');
   if (detEl) detEl.textContent = label;
   if (btn) {
-    btn.textContent = 'GET FOR ' + label.toUpperCase() + ' ↗';
     btn.href = target;
     btn.target = '_blank';
   }
-
-  // 2. Navigation Drawer Toggle
-  const menuBtn = document.getElementById('menuToggle');
-  const closeBtn = document.getElementById('menuClose');
-  const drawer = document.getElementById('navDrawer');
-  if (menuBtn && drawer) {
-    menuBtn.addEventListener('click', () => drawer.classList.add('open'));
-  }
-  if (closeBtn && drawer) {
-    closeBtn.addEventListener('click', () => drawer.classList.remove('open'));
+  if (stackTitle) {
+    stackTitle.textContent = 'GET FOR ' + label.toUpperCase();
   }
 
-  // 3. Scroll-Triggered Reveal Animations
+  // 2. Scroll-Triggered Reveal Animations
   const reveals = document.querySelectorAll('.reveal');
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(
@@ -53,18 +45,18 @@
     reveals.forEach((el) => el.classList.add('in-view'));
   }
 
-  // 4. Subtle Mouse Parallax on Hero Stickers
-  const hero = document.querySelector('.hero-frame');
-  const stickers = document.querySelectorAll('.sticker');
-  if (hero && stickers.length) {
+  // 3. Subtle Mouse Parallax on Hero Tag Pills
+  const hero = document.querySelector('.hero-hills');
+  const tags = document.querySelectorAll('.tag-pill');
+  if (hero && tags.length) {
     hero.addEventListener('mousemove', (e) => {
       const rect = hero.getBoundingClientRect();
       const nx = (e.clientX - rect.left) / rect.width - 0.5;
       const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      stickers.forEach((st, idx) => {
-        const depth = (idx % 2 === 0 ? 18 : -14);
-        st.style.marginLeft = `${nx * depth}px`;
-        st.style.marginTop = `${ny * depth}px`;
+      tags.forEach((t, idx) => {
+        const d = idx % 2 === 0 ? 14 : -12;
+        t.style.marginLeft = `${nx * d}px`;
+        t.style.marginTop = `${ny * d}px`;
       });
     });
   }
