@@ -104,6 +104,8 @@
       display: inline-block;
     }
     .hero-title {
+      position: relative;
+      z-index: 1;
       font-family: "Smooch Sans", sans-serif;
       font-size: clamp(92px, 19vw, 220px);
       font-weight: 900;
@@ -122,6 +124,7 @@
     /* Animated Floating Stickers */
     .sticker {
       position: absolute;
+      z-index: 3;
       pointer-events: none;
       filter: drop-shadow(0 10px 18px rgba(11, 11, 18, 0.22));
     }
