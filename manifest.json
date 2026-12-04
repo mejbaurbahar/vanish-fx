@@ -1,0 +1,90 @@
+{
+  "manifest_version": 3,
+  "name": "Vanish FX – AI Camera Effects",
+  "short_name": "Vanish FX",
+  "version": "1.1.0",
+  "description": "Disappear. Reappear. Turn into drifting dust on any video call, reveal your empty room locally, or stay in the loop with AI Pose Loop. Developed by sqatesting.com.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "Vanish FX – AI Camera Effects",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/seg-frame.html",
+        "src/seg-frame.js",
+        "vendor/*",
+        "models/*",
+        "assets/*",
+        "icons/*"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "commands": {
+    "toggle-snap": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Snap Vanish / Return"
+    },
+    "toggle-loop": {
+      "suggested_key": {
+        "default": "Alt+Shift+P",
+        "mac": "Alt+Shift+P"
+      },
+      "description": "Start / Stop Presence Pose Loop"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "js": [
+        "src/engine/background-model.js",
+        "src/engine/dust-effect.js",
+        "src/engine/snap-detector.js",
+        "src/engine/presence-loop.js",
+        "src/engine/pipeline.js",
+        "src/injected-hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true,
+      "js": [
+        "src/content-bridge.js",
+        "src/floating-hud.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    }
+  ]
+}

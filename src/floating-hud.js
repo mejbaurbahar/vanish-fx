@@ -1,0 +1,510 @@
+(() => {
+  if (window !== window.top) return;
+  if (window.__SNAP_VANISH_HUD__) return;
+  window.__SNAP_VANISH_HUD__ = true;
+
+  const MEETING_HOSTS = [
+    'meet.google.com',
+    'teams.microsoft.com',
+    'teams.live.com',
+    'zoom.us',
+    'discord.com',
+    'jit.si',
+    'whereby.com',
+    'app.slack.com',
+  ];
+
+  const DEFAULT_SETTINGS = {
+    enabled: true,
+    sensitivity: 6,
+    dustDuration: 2.2,
+    poseDuration: 3,
+    dustDirection: 'right',
+    autoMute: true,
+    audioConfirm: true,
+    triggerMode: 'snap',
+    vanishAction: 'vanish',
+    hotkey: 'Alt+Shift+S',
+  };
+
+  let hostEl = null;
+  let shadow = null;
+  let isMounted = false;
+  let currentCfg = Object.assign({}, DEFAULT_SETTINGS);
+  let latestState = {
+    state: 'idle',
+    vanished: false,
+    looping: false,
+    inCall: false,
+    cleanCaptureActive: false,
+    cleanCaptureProgress: 0,
+    hasCleanPlate: false,
+    audioLevel: 0,
+    handDetected: false,
+  };
+
+  function isMeetingSite() {
+    const h = location.hostname;
+    return MEETING_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+  }
+
+  function postCmd(type) {
+    window.postMessage({ source: 'SNAP_VANISH_BRIDGE', type }, '*');
+  }
+
+  function savePatch(patch) {
+    Object.assign(currentCfg, patch);
+    chrome.storage.local.set(patch);
+  }
+
+  function mountHud() {
+    if (isMounted) return;
+    const parent = document.body || document.documentElement;
+    if (!parent) return;
+    isMounted = true;
+
+    const smoochUrl = chrome.runtime.getURL('assets/fonts/smooch-sans-latin.woff2');
+    const publicUrl = chrome.runtime.getURL('assets/fonts/public-sans-latin.woff2');
+    const iconUrl = chrome.runtime.getURL('icons/icon48.png');
+
+    hostEl = document.createElement('div');
+    hostEl.id = 'snap-vanish-floating-hud';
+    hostEl.style.cssText = 'position:fixed;bottom:84px;left:20px;z-index:2147483647;';
+    shadow = hostEl.attachShadow({ mode: 'open' });
+
+    shadow.innerHTML = `
+      <style>
+        @font-face {
+          font-family: "Smooch Sans";
+          src: url("${smoochUrl}") format("woff2");
+          font-weight: 700 900;
+          font-style: normal;
+        }
+        @font-face {
+          font-family: "Public Sans";
+          src: url("${publicUrl}") format("woff2");
+          font-weight: 400 800;
+          font-style: normal;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        .wrap {
+          color: #0b0b12;
+          font-family: "Public Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+          font-size: 12px;
+          user-select: none;
+        }
+        .pill {
+          display: flex; align-items: center; gap: 6px;
+          background: #ffffff;
+          border: 1.5px solid #0b0b12;
+          border-radius: 999px; padding: 5px 8px;
+          box-shadow: 2px 3px 0 #0b0b12;
+          animation: popIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        @keyframes popIn {
+          from { opacity: 0; transform: translateY(8px) scale(0.96); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .drag {
+          cursor: grab; display: flex; align-items: center; gap: 6px;
+          padding: 2px 6px 2px 2px; font-weight: 800; font-size: 11.5px; color: #0b0b12;
+        }
+        .drag:active { cursor: grabbing; }
+        .logo-mini {
+          width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #0b0b12;
+          object-fit: cover;
+        }
+        .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #0b0b12; background: #cbd5e1; flex-shrink: 0; }
+        .dot.active { background: #d9ff4e; }
+        .dot.vanished { background: #ec4899; }
+        .dot.looping { background: #1d4ed8; }
+        .btn {
+          border: 1.5px solid #0b0b12; border-radius: 999px; padding: 5px 11px;
+          font-family: "Public Sans", sans-serif;
+          font-size: 11px; font-weight: 800; letter-spacing: 0.03em; cursor: pointer;
+          display: flex; align-items: center; gap: 4px;
+          box-shadow: 1px 2px 0 #0b0b12;
+          transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s;
+        }
+        .btn:hover { transform: translate(-1px, -1px); box-shadow: 2px 3px 0 #0b0b12; }
+        .btn:active { transform: translate(1px, 1px); box-shadow: 0 0 0 #0b0b12; }
+        .btn-snap { background: #0b0b12; color: #ffffff; }
+        .btn-snap.vanished { background: #d9ff4e; color: #0b0b12; }
+        .btn-pose { background: #1d4ed8; color: #ffffff; }
+        .btn-pose.looping { background: #ec4899; color: #ffffff; }
+        .btn-icon {
+          width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid #0b0b12;
+          background: #eef0ff; color: #0b0b12; cursor: pointer;
+          display: grid; place-items: center; font-size: 12px; font-weight: 800;
+          box-shadow: 1px 2px 0 #0b0b12; transition: background 0.14s;
+        }
+        .btn-icon:hover { background: #d9ff4e; }
+        .drawer {
+          display: none; margin-bottom: 10px; width: 326px;
+          background: #eef0ff;
+          border: 1.5px solid #0b0b12;
+          border-radius: 18px; overflow: hidden;
+          box-shadow: 3px 4px 0 #0b0b12;
+          flex-direction: column;
+          animation: popIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .drawer.open { display: flex; }
+        .ticker {
+          background: #d9ff4e; border-bottom: 1.5px solid #0b0b12;
+          overflow: hidden; white-space: nowrap; padding: 4px 0;
+        }
+        .ticker-track {
+          display: inline-flex; gap: 9px; font-size: 9.5px; font-weight: 800;
+          letter-spacing: 0.06em; color: #0b0b12;
+          animation: marquee 13s linear infinite;
+        }
+        @keyframes marquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .d-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+        .d-head { display: flex; justify-content: space-between; align-items: center; }
+        .d-title { font-family: "Smooch Sans", sans-serif; font-weight: 900; font-size: 22px; line-height: 0.9; display: flex; align-items: center; gap: 7px; }
+        .badge {
+          font-family: "Public Sans", sans-serif;
+          font-size: 9.5px; padding: 2px 8px; border-radius: 99px; font-weight: 800;
+          background: #ffffff; border: 1.5px solid #0b0b12; color: #0b0b12;
+        }
+        .badge.ok { background: #d9ff4e; }
+        .sensors {
+          display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+          background: #ffffff; border: 1.5px solid #0b0b12;
+          border-radius: 12px; padding: 7px 9px; box-shadow: 1px 2px 0 #0b0b12;
+        }
+        .sensor-item { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: #0b0b12; }
+        .mic-bar-bg { flex: 1; height: 6px; background: #e2e8f0; border: 1px solid #0b0b12; border-radius: 99px; overflow: hidden; }
+        .mic-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #1d4ed8, #d9ff4e); transition: width 0.08s; }
+        .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .mode-card {
+          padding: 6px 4px; border-radius: 12px; border: 1.5px solid #0b0b12;
+          background: #ffffff; color: #0b0b12; font-size: 10.5px; font-weight: 700;
+          cursor: pointer; text-align: center; display: flex; flex-direction: column; gap: 2px;
+          transition: all 0.14s;
+        }
+        .mode-card.active {
+          background: #d9ff4e; box-shadow: 1px 2px 0 #0b0b12; font-weight: 800;
+        }
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .lbl { font-size: 10.5px; font-weight: 700; color: #525866; display: flex; justify-content: space-between; align-items: center; }
+        .lbl b { color: #0b0b12; background: #d9ff4e; border: 1px solid #0b0b12; border-radius: 999px; padding: 0 6px; font-size: 10px; }
+        select {
+          background: #ffffff; color: #0b0b12; border: 1.5px solid #0b0b12;
+          border-radius: 999px; padding: 5px 8px; font-family: "Public Sans", sans-serif;
+          font-size: 11px; font-weight: 700; outline: none; cursor: pointer;
+        }
+        input[type="range"] { width: 100%; accent-color: #1d4ed8; cursor: pointer; }
+        .dirs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .dir {
+          padding: 5px; border-radius: 999px; border: 1.5px solid #0b0b12;
+          background: #ffffff; color: #0b0b12; font-size: 10.5px; font-weight: 700; cursor: pointer;
+        }
+        .dir.active { background: #d9ff4e; box-shadow: 1px 2px 0 #0b0b12; font-weight: 800; }
+        .room-box {
+          display: flex; flex-direction: column; gap: 5px;
+          background: #ffffff; border: 1.5px solid #0b0b12;
+          border-radius: 12px; padding: 8px 10px; box-shadow: 1px 2px 0 #0b0b12;
+        }
+        .room-btn {
+          width: 100%; padding: 7px; border-radius: 999px; border: 1.5px solid #0b0b12;
+          background: #1d4ed8; color: #ffffff; font-family: "Public Sans", sans-serif;
+          font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: 1px 2px 0 #0b0b12;
+        }
+        .room-btn:hover { filter: brightness(1.1); }
+        .trow { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #0b0b12; }
+        .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
+      </style>
+      <div class="wrap" id="wrap">
+        <div class="drawer" id="drawer">
+          <div class="ticker">
+            <div class="ticker-track">
+              <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
+              <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
+            </div>
+          </div>
+          <div class="d-body">
+            <div class="d-head">
+              <div class="d-title">VANISH <span class="badge" id="hudRoomBadge">Auto Room</span></div>
+              <label style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;cursor:pointer;">
+                <input type="checkbox" id="hudEnabled" checked /> ON
+              </label>
+            </div>
+
+            <div class="sensors">
+              <div class="sensor-item">
+                <span id="hudHandIcon">✋</span>
+                <span id="hudHandText">No hand</span>
+              </div>
+              <div class="sensor-item">
+                <span>🎙️</span>
+                <div class="mic-bar-bg"><div class="mic-bar" id="hudMicBar"></div></div>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="lbl">Trigger mode</span>
+              <div class="mode-grid" id="hudTriggerGrid">
+                <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
+                <button type="button" class="mode-card" data-mode="sound">👏<span>Sound</span></button>
+                <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
+                <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+              </div>
+            </div>
+
+            <div class="row2">
+              <div class="field">
+                <span class="lbl">Action</span>
+                <select id="hudAction">
+                  <option value="vanish">Vanish (Room)</option>
+                  <option value="loop">Pose Loop (AFK)</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="lbl">Shortcut</span>
+                <select id="hudHotkey">
+                  <option value="Alt+Shift+S">Alt+Shift+S</option>
+                  <option value="Alt+Shift+V">Alt+Shift+V</option>
+                  <option value="Alt+Shift+X">Alt+Shift+X</option>
+                  <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row2">
+              <div class="field">
+                <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
+                <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
+              </div>
+              <div class="field">
+                <span class="lbl"><span>Dust Duration</span><b id="hudDurVal">2.2s</b></span>
+                <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="lbl"><span>Set Pose Duration (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
+              <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
+            </div>
+
+            <div class="field">
+              <span class="lbl">Dust direction</span>
+              <div class="dirs" id="hudDirs">
+                <button type="button" class="dir active" data-dir="right">Right</button>
+                <button type="button" class="dir" data-dir="left">Left</button>
+                <button type="button" class="dir" data-dir="up">Up</button>
+                <button type="button" class="dir" data-dir="swirl">Swirl</button>
+              </div>
+            </div>
+
+            <div class="room-box">
+              <button type="button" class="room-btn" id="hudCaptureRoom">📸 CAPTURE CLEAN ROOM (3S)</button>
+              <div class="lbl" id="hudCaptureStatus">Optional: captures 100% real empty room</div>
+            </div>
+
+            <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
+            <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
+          </div>
+        </div>
+
+        <div class="pill">
+          <div class="drag" id="dragHandle" title="Drag VANISH bar">
+            <img src="${iconUrl}" class="logo-mini" alt="" />
+            <span class="dot" id="hudDot"></span>
+            <span id="hudStatus">VANISH</span>
+          </div>
+          <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>SNAP</span></button>
+          <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>POSE</span></button>
+          <button type="button" class="btn-icon" id="hudGearBtn" title="Setup & Settings">⚙</button>
+          <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
+        </div>
+      </div>
+    `;
+
+    parent.appendChild(hostEl);
+    bindEvents();
+    hydrateUI();
+    renderState();
+  }
+
+  function bindEvents() {
+    const q = (id) => shadow.getElementById(id);
+    q('hudSnapBtn').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
+    q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
+    q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
+    q('hudGearBtn').addEventListener('click', () => q('drawer').classList.toggle('open'));
+    q('hudMinBtn').addEventListener('click', () => {
+      q('wrap').classList.toggle('minimized');
+      if (q('wrap').classList.contains('minimized')) q('drawer').classList.remove('open');
+    });
+
+    q('hudEnabled').addEventListener('change', (e) => savePatch({ enabled: e.target.checked }));
+    q('hudAction').addEventListener('change', (e) => savePatch({ vanishAction: e.target.value }));
+    q('hudHotkey').addEventListener('change', (e) => savePatch({ hotkey: e.target.value }));
+    q('hudAutoMute').addEventListener('change', (e) => savePatch({ autoMute: e.target.checked }));
+    q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
+
+    shadow.querySelectorAll('.mode-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const mode = card.dataset.mode;
+        shadow.querySelectorAll('.mode-card').forEach((c) => c.classList.toggle('active', c === card));
+        savePatch({ triggerMode: mode });
+      });
+    });
+
+    q('hudSens').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      q('hudSensVal').textContent = v;
+      savePatch({ sensitivity: v });
+    });
+    q('hudDur').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      q('hudDurVal').textContent = `${v.toFixed(1)}s`;
+      savePatch({ dustDuration: v });
+    });
+    q('hudPoseDur').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      q('hudPoseDurVal').textContent = `${v}s`;
+      savePatch({ poseDuration: v });
+    });
+
+    shadow.querySelectorAll('.dir').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = btn.dataset.dir;
+        shadow.querySelectorAll('.dir').forEach((b) => b.classList.toggle('active', b === btn));
+        savePatch({ dustDirection: dir });
+      });
+    });
+
+    const handle = q('dragHandle');
+    let dragging = false, startX = 0, startY = 0, origLeft = 20, origTop = 0;
+    handle.addEventListener('mousedown', (e) => {
+      dragging = true;
+      const rect = hostEl.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      startX = e.clientX;
+      startY = e.clientY;
+      hostEl.style.bottom = 'auto';
+      hostEl.style.left = `${origLeft}px`;
+      hostEl.style.top = `${origTop}px`;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const nx = Math.max(8, Math.min(window.innerWidth - 160, origLeft + (e.clientX - startX)));
+      const ny = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
+      hostEl.style.left = `${nx}px`;
+      hostEl.style.top = `${ny}px`;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+  }
+
+  function hydrateUI() {
+    if (!shadow) return;
+    const q = (id) => shadow.getElementById(id);
+    q('hudEnabled').checked = Boolean(currentCfg.enabled);
+    q('hudAction').value = currentCfg.vanishAction || 'vanish';
+    q('hudHotkey').value = currentCfg.hotkey || 'Alt+Shift+S';
+    q('hudSens').value = currentCfg.sensitivity;
+    q('hudSensVal').textContent = currentCfg.sensitivity;
+    q('hudDur').value = currentCfg.dustDuration;
+    q('hudDurVal').textContent = `${Number(currentCfg.dustDuration).toFixed(1)}s`;
+    q('hudPoseDur').value = currentCfg.poseDuration || 3;
+    q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
+    q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
+    q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
+
+    const mode = currentCfg.triggerMode || 'snap';
+    shadow.querySelectorAll('.mode-card').forEach((c) => c.classList.toggle('active', c.dataset.mode === mode));
+    shadow.querySelectorAll('.dir').forEach((b) => b.classList.toggle('active', b.dataset.dir === currentCfg.dustDirection));
+  }
+
+  function renderState() {
+    if (!shadow) return;
+    const q = (id) => shadow.getElementById(id);
+    const dot = q('hudDot');
+    const st = q('hudStatus');
+    const snapBtn = q('hudSnapBtn');
+    const poseBtn = q('hudPoseBtn');
+
+    q('hudMicBar').style.width = `${Math.round((latestState.audioLevel || 0) * 100)}%`;
+    q('hudHandText').textContent = latestState.handDetected ? 'Hand ready' : 'No hand';
+    q('hudHandIcon').style.opacity = latestState.handDetected ? '1' : '0.45';
+
+    const roomBadge = q('hudRoomBadge');
+    const capStatus = q('hudCaptureStatus');
+    if (latestState.cleanCaptureActive) {
+      const pct = Math.round((latestState.cleanCaptureProgress || 0) * 100);
+      roomBadge.textContent = `Capturing ${pct}%`;
+      roomBadge.className = 'badge';
+      capStatus.textContent = `Step out of view... (${pct}%)`;
+    } else if (latestState.hasCleanPlate) {
+      roomBadge.textContent = 'Clean Room ✓';
+      roomBadge.className = 'badge ok';
+      capStatus.textContent = '100% real empty room captured';
+    } else {
+      roomBadge.textContent = 'Auto Room';
+      roomBadge.className = 'badge';
+      capStatus.textContent = 'Optional: captures 100% real empty room';
+    }
+
+    if (latestState.looping || latestState.state === 'looping') {
+      dot.className = 'dot looping';
+      st.textContent = 'In Loop';
+      poseBtn.classList.add('looping');
+      poseBtn.querySelector('span').textContent = 'STOP';
+      snapBtn.classList.remove('vanished');
+      snapBtn.querySelector('span').textContent = 'SNAP';
+    } else if (latestState.vanished) {
+      dot.className = 'dot vanished';
+      st.textContent = 'Vanished';
+      snapBtn.classList.add('vanished');
+      snapBtn.querySelector('span').textContent = 'RETURN';
+      poseBtn.classList.remove('looping');
+      poseBtn.querySelector('span').textContent = 'POSE';
+    } else if (latestState.inCall) {
+      dot.className = 'dot active';
+      st.textContent = 'Active';
+      snapBtn.classList.remove('vanished');
+      snapBtn.querySelector('span').textContent = 'SNAP';
+      poseBtn.classList.remove('looping');
+      poseBtn.querySelector('span').textContent = 'POSE';
+    } else {
+      dot.className = 'dot';
+      st.textContent = 'Ready';
+    }
+  }
+
+  chrome.storage.local.get(DEFAULT_SETTINGS, (items) => {
+    currentCfg = Object.assign({}, DEFAULT_SETTINGS, items);
+    hydrateUI();
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    for (const k of Object.keys(changes)) currentCfg[k] = changes[k].newValue;
+    hydrateUI();
+  });
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || !event.data || event.data.source !== 'SNAP_VANISH_MAIN') return;
+    if (event.data.type === 'STATE_UPDATE') {
+      latestState = event.data;
+      if (latestState.inCall && !isMounted) mountHud();
+      renderState();
+    }
+  });
+
+  if (isMeetingSite()) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountHud, { once: true });
+    } else {
+      mountHud();
+    }
+  }
+})();

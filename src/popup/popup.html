@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vanish FX – AI Camera Effects</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ticker">
+    <div class="ticker-track">
+      <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span><span>SQATESTING.COM</span><span>∞</span>
+      <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span><span>SQATESTING.COM</span><span>∞</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-pill">
+          <img src="../../icons/icon48.png" alt="Vanish FX" />
+        </div>
+        <div>
+          <h1>VANISH FX</h1>
+          <p class="subtitle">Disappear. Reappear.</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable / Disable Snap Vanish">
+        <input type="checkbox" id="enabledToggle" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="status-card">
+      <div class="status-row">
+        <span class="dot" id="statusDot"></span>
+        <span class="status-text" id="statusText">Waiting for video call...</span>
+      </div>
+      <div class="learn-bar-wrap" id="learnWrap">
+        <div class="learn-bar" id="learnBar"></div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <div class="primary-grid">
+        <button id="snapBtn" class="btn-primary">
+          <span class="btn-icon">🫰</span>
+          <span id="snapBtnLabel">SNAP NOW</span>
+        </button>
+        <button id="loopBtn" class="btn-loop" title="Capture a natural pose loop (Alt+Shift+P)">
+          <span class="btn-icon">∞</span>
+          <span id="loopBtnLabel">SET POSE</span>
+        </button>
+      </div>
+      <div class="action-sub">
+        <button id="captureRoomBtn" class="btn-secondary">📸 Capture Room (3s)</button>
+        <button id="resetBgBtn" class="btn-secondary">Reset</button>
+        <span class="kbd" id="hotkeyBadge" title="Active keyboard shortcut">Alt+Shift+S</span>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="control-row-2">
+        <div class="control-item">
+          <label class="lbl" for="triggerMode">Trigger by</label>
+          <select id="triggerMode" class="select">
+            <option value="snap">Finger Snap</option>
+            <option value="sound">Clap / Sound</option>
+            <option value="wave">Hand Wave</option>
+            <option value="manual">Manual / Hotkey</option>
+          </select>
+        </div>
+        <div class="control-item">
+          <label class="lbl" for="vanishAction">Snap does</label>
+          <select id="vanishAction" class="select">
+            <option value="vanish">Vanish (Room)</option>
+            <option value="loop">Pose Loop (AFK)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <label for="hotkeySelect">Shortcut key</label>
+          <select id="hotkeySelect" class="select compact">
+            <option value="Alt+Shift+S">Alt+Shift+S</option>
+            <option value="Alt+Shift+V">Alt+Shift+V</option>
+            <option value="Alt+Shift+X">Alt+Shift+X</option>
+            <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <label for="sensitivity">Snap sensitivity</label>
+          <span class="val" id="sensitivityVal">6</span>
+        </div>
+        <input type="range" id="sensitivity" min="1" max="10" step="1" value="6" />
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <label for="dustDuration">Dust duration</label>
+          <span class="val" id="dustDurationVal">2.2s</span>
+        </div>
+        <input type="range" id="dustDuration" min="1.0" max="4.0" step="0.2" value="2.2" />
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <label for="poseDuration">Set Pose duration (3s–10s)</label>
+          <span class="val" id="poseDurationVal">3s</span>
+        </div>
+        <input type="range" id="poseDuration" min="3" max="10" step="1" value="3" />
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <label for="dustDirection">Dust direction</label>
+        </div>
+        <div class="dir-group" id="dustDirection">
+          <button type="button" class="dir-btn active" data-dir="right">Right</button>
+          <button type="button" class="dir-btn" data-dir="left">Left</button>
+          <button type="button" class="dir-btn" data-dir="up">Up</button>
+          <button type="button" class="dir-btn" data-dir="swirl">Swirl</button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <span>Auto-mute extension audio</span>
+        <label class="switch small">
+          <input type="checkbox" id="autoMuteToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span>Require mic snap click</span>
+        <label class="switch small">
+          <input type="checkbox" id="audioConfirmToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer">
+      ⚡ 100% ON-DEVICE · DEVELOPED BY <a href="https://vanish.sqatesting.com" target="_blank" style="color:inherit;text-decoration:underline;">SQATESTING.COM</a>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

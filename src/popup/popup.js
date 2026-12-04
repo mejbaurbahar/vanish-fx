@@ -1,0 +1,177 @@
+const DEFAULT_SETTINGS = {
+  enabled: true,
+  sensitivity: 6,
+  dustDuration: 2.2,
+  poseDuration: 3,
+  dustDirection: 'right',
+  autoMute: true,
+  audioConfirm: true,
+  triggerMode: 'snap',
+  vanishAction: 'vanish',
+  hotkey: 'Alt+Shift+S',
+};
+
+const els = {
+  enabledToggle: document.getElementById('enabledToggle'),
+  statusDot: document.getElementById('statusDot'),
+  statusText: document.getElementById('statusText'),
+  learnWrap: document.getElementById('learnWrap'),
+  learnBar: document.getElementById('learnBar'),
+  snapBtn: document.getElementById('snapBtn'),
+  snapBtnLabel: document.getElementById('snapBtnLabel'),
+  loopBtn: document.getElementById('loopBtn'),
+  loopBtnLabel: document.getElementById('loopBtnLabel'),
+  captureRoomBtn: document.getElementById('captureRoomBtn'),
+  resetBgBtn: document.getElementById('resetBgBtn'),
+  hotkeyBadge: document.getElementById('hotkeyBadge'),
+  triggerMode: document.getElementById('triggerMode'),
+  vanishAction: document.getElementById('vanishAction'),
+  hotkeySelect: document.getElementById('hotkeySelect'),
+  sensitivity: document.getElementById('sensitivity'),
+  sensitivityVal: document.getElementById('sensitivityVal'),
+  dustDuration: document.getElementById('dustDuration'),
+  dustDurationVal: document.getElementById('dustDurationVal'),
+  poseDuration: document.getElementById('poseDuration'),
+  poseDurationVal: document.getElementById('poseDurationVal'),
+  dirButtons: document.querySelectorAll('.dir-btn'),
+  autoMuteToggle: document.getElementById('autoMuteToggle'),
+  audioConfirmToggle: document.getElementById('audioConfirmToggle'),
+};
+
+function saveSetting(patch) {
+  chrome.storage.local.set(patch);
+}
+
+function sendToActiveTab(message, cb) {
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    if (!tabs[0] || !tabs[0].id) return;
+    chrome.tabs.sendMessage(tabs[0].id, message, (res) => {
+      if (chrome.runtime.lastError) return;
+      if (cb) cb(res);
+    });
+  });
+}
+
+function renderState(st) {
+  if (!st || !st.inCall) {
+    els.statusDot.className = 'dot';
+    els.statusText.textContent = 'Ready · Open Meet, Teams, Zoom or any call';
+    els.learnWrap.classList.remove('visible');
+    els.snapBtn.classList.remove('is-vanished');
+    els.snapBtnLabel.textContent = 'Snap now';
+    els.loopBtn.classList.remove('is-looping');
+    els.loopBtnLabel.textContent = 'Set Pose';
+    return;
+  }
+
+  if (st.state === 'recording_loop') {
+    els.statusDot.className = 'dot looping';
+    const pct = Math.round((st.loopProgress || 0) * 100);
+    els.statusText.textContent = `Hold pose · Capturing loop (${pct}%)`;
+    els.learnWrap.classList.add('visible');
+    els.learnBar.style.width = `${pct}%`;
+    els.loopBtn.classList.add('is-looping');
+    els.loopBtnLabel.textContent = 'Cancel';
+  } else if (st.looping || st.state === 'looping') {
+    els.statusDot.className = 'dot looping';
+    els.statusText.textContent = 'Pose Loop Active · You can step away';
+    els.learnWrap.classList.remove('visible');
+    els.loopBtn.classList.add('is-looping');
+    els.loopBtnLabel.textContent = 'Stop Loop';
+    els.snapBtn.classList.remove('is-vanished');
+    els.snapBtnLabel.textContent = 'Snap now';
+  } else if (st.vanished) {
+    els.statusDot.className = 'dot vanished';
+    els.statusText.textContent = 'Vanished · Empty room & mic muted';
+    els.learnWrap.classList.remove('visible');
+    els.snapBtn.classList.add('is-vanished');
+    els.snapBtnLabel.textContent = 'Return now';
+    els.loopBtn.classList.remove('is-looping');
+    els.loopBtnLabel.textContent = 'Set Pose';
+  } else {
+    els.statusDot.className = 'dot active';
+    const pct = Math.round((st.learningProgress || 0) * 100);
+    if (pct < 100) {
+      els.statusText.textContent = `Learning room background (${pct}%)`;
+      els.learnWrap.classList.add('visible');
+      els.learnBar.style.width = `${pct}%`;
+    } else {
+      els.statusText.textContent = 'Active · Ready for trigger';
+      els.learnWrap.classList.remove('visible');
+    }
+    els.snapBtn.classList.remove('is-vanished');
+    els.snapBtnLabel.textContent = 'Snap now';
+    els.loopBtn.classList.remove('is-looping');
+    els.loopBtnLabel.textContent = 'Set Pose';
+  }
+}
+
+chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
+  els.enabledToggle.checked = Boolean(cfg.enabled);
+  els.triggerMode.value = cfg.triggerMode || 'snap';
+  els.vanishAction.value = cfg.vanishAction || 'vanish';
+  els.hotkeySelect.value = cfg.hotkey || 'Alt+Shift+S';
+  els.hotkeyBadge.textContent = cfg.hotkey || 'Alt+Shift+S';
+  els.sensitivity.value = cfg.sensitivity;
+  els.sensitivityVal.textContent = cfg.sensitivity;
+  els.dustDuration.value = cfg.dustDuration;
+  els.dustDurationVal.textContent = `${Number(cfg.dustDuration).toFixed(1)}s`;
+  els.poseDuration.value = cfg.poseDuration || 3;
+  els.poseDurationVal.textContent = `${Number(cfg.poseDuration || 3)}s`;
+  els.autoMuteToggle.checked = Boolean(cfg.autoMute);
+  els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
+
+  els.dirButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.dir === cfg.dustDirection);
+  });
+});
+
+sendToActiveTab({ type: 'GET_STATE' }, renderState);
+const pollId = setInterval(() => sendToActiveTab({ type: 'GET_STATE' }, renderState), 450);
+window.addEventListener('unload', () => clearInterval(pollId));
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg && msg.type === 'STATE_UPDATE') renderState(msg);
+});
+
+els.enabledToggle.addEventListener('change', () => saveSetting({ enabled: els.enabledToggle.checked }));
+els.snapBtn.addEventListener('click', () => sendToActiveTab({ type: 'TOGGLE_SNAP' }));
+els.loopBtn.addEventListener('click', () => sendToActiveTab({ type: 'TOGGLE_LOOP' }));
+els.captureRoomBtn.addEventListener('click', () => sendToActiveTab({ type: 'CAPTURE_CLEAN_ROOM' }));
+els.resetBgBtn.addEventListener('click', () => sendToActiveTab({ type: 'RESET_BACKGROUND' }));
+
+els.triggerMode.addEventListener('change', () => saveSetting({ triggerMode: els.triggerMode.value }));
+els.vanishAction.addEventListener('change', () => saveSetting({ vanishAction: els.vanishAction.value }));
+els.hotkeySelect.addEventListener('change', () => {
+  els.hotkeyBadge.textContent = els.hotkeySelect.value;
+  saveSetting({ hotkey: els.hotkeySelect.value });
+});
+
+els.sensitivity.addEventListener('input', () => {
+  const v = Number(els.sensitivity.value);
+  els.sensitivityVal.textContent = v;
+  saveSetting({ sensitivity: v });
+});
+
+els.dustDuration.addEventListener('input', () => {
+  const v = Number(els.dustDuration.value);
+  els.dustDurationVal.textContent = `${v.toFixed(1)}s`;
+  saveSetting({ dustDuration: v });
+});
+
+els.poseDuration.addEventListener('input', () => {
+  const v = Number(els.poseDuration.value);
+  els.poseDurationVal.textContent = `${v}s`;
+  saveSetting({ poseDuration: v });
+});
+
+els.dirButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const dir = btn.dataset.dir;
+    els.dirButtons.forEach((b) => b.classList.toggle('active', b === btn));
+    saveSetting({ dustDirection: dir });
+  });
+});
+
+els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.autoMuteToggle.checked }));
+els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfirm: els.audioConfirmToggle.checked }));
