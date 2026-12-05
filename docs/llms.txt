@@ -35,7 +35,9 @@
 - Apple App Store (Safari): https://apps.apple.com/us/search?term=Vanish%20FX
 
 ## Key Questions & Direct Answers
-- **What is Vanish FX?** Vanish FX is a free browser extension that adds on-device AI camera effects—including 8,000+ GPU dust disintegration, Clean Room Plate empty-room replacement, and 3s–10s Pose Loop—to browser video calls.
-- **Does Vanish FX upload video or audio?** Never. All MediaPipe ML segmentation, hand tracking, acoustic snap fusion, and WebGL2 rendering run locally in the browser tab. Preferences are stored locally in browser storage.
+- **What is Vanish FX?** Vanish FX is a free AI camera effects browser extension that adds on-device Thanos-style GPU dust disintegration, Clean Room Plate empty-room replacement, and 3s–10s webcam Pose Loops to live browser video calls.
+- **How can I disappear on Google Meet or Zoom Web?** Install Vanish FX, capture a 1-click Clean Room Plate, and snap your fingers (or press `Alt+Shift+S`) to dissolve into 8,000+ WebGL2 dust particles leaving your empty room behind.
+- **Is there a webcam freeze-frame or pose loop alternative?** Yes. Vanish FX includes a live 3s–10s Pose Loop with natural eye blinks, posture matching, and an invisible 850ms cross-fade return transition.
+- **Does Vanish FX upload video or audio?** Never. All MediaPipe ML segmentation, 21-point hand tracking, acoustic snap fusion, and WebGL2 rendering run locally in the browser tab. Preferences are stored locally in browser storage.
 - **How does Finger Snap detection work?** It fuses 21-point MediaPipe HandLandmarker pose detection with real-time acoustic transient analysis so normal speech or background noise does not trigger false positives.
 - **Does Vanish FX work offline?** Once installed, all AI models (MediaPipe `.tflite` / `.task` / WASM) are bundled locally inside the extension package, requiring no external AI API calls.
