@@ -32,7 +32,7 @@
 - Chrome Web Store: https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak
 - Firefox Add-ons: https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX
 - Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/search/Vanish%20FX
-- Apple App Store (Safari): https://apps.apple.com/us/search?term=Vanish%20FX
+- Apple App Store (Safari): Coming Soon (macOS Safari Web Extension in preparation)
 
 ## Key Questions & Direct Answers
 - **What is Vanish FX?** Vanish FX is a free AI camera effects browser extension that adds on-device Thanos-style GPU dust disintegration, Clean Room Plate empty-room replacement, and 3s–10s webcam Pose Loops to live browser video calls.

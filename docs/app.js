@@ -10,8 +10,8 @@
     label = 'Microsoft Edge';
     target = 'https://microsoftedge.microsoft.com/addons/search/Vanish%20FX';
   } else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) {
-    label = 'Safari (Apple)';
-    target = 'https://apps.apple.com/us/search?term=Vanish%20FX';
+    label = 'Safari (Coming Soon)';
+    target = 'download.html#safari';
   }
 
   const detEl = document.getElementById('detectedBrowser');
