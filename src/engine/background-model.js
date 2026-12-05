@@ -858,17 +858,17 @@
             const hg = out[lp + 1] * (1 - t) + out[rp + 1] * t;
             const hb = out[lp + 2] * (1 - t) + out[rp + 2] * t;
 
-            // Blend vertical & horizontal estimates; if one horizontal side touches frame edge, prefer vertical continuation
+            // Smooth vertical/horizontal continuation (no repeating sawtooth texture)
             if (hasVert[fi] && hasLeft && hasRight) {
-              const wV = 0.65;
-              const wH = 0.35;
+              const wV = 0.5;
+              const wH = 0.5;
               out[p] = vertRGBA[p] * wV + hr * wH;
               out[p + 1] = vertRGBA[p + 1] * wV + hg * wH;
               out[p + 2] = vertRGBA[p + 2] * wV + hb * wH;
             } else if (hasVert[fi] && (hasLeft || hasRight)) {
-              out[p] = vertRGBA[p] * 0.9 + hr * 0.1;
-              out[p + 1] = vertRGBA[p + 1] * 0.9 + hg * 0.1;
-              out[p + 2] = vertRGBA[p + 2] * 0.9 + hb * 0.1;
+              out[p] = vertRGBA[p] * 0.85 + hr * 0.15;
+              out[p + 1] = vertRGBA[p + 1] * 0.85 + hg * 0.15;
+              out[p + 2] = vertRGBA[p + 2] * 0.85 + hb * 0.15;
             } else if (hasVert[fi]) {
               out[p] = vertRGBA[p];
               out[p + 1] = vertRGBA[p + 1];
@@ -878,28 +878,44 @@
               out[p + 1] = hg;
               out[p + 2] = hb;
             }
-
-            // Transfer natural micro-texture from nearest clean side pixel without stretching
-            const srcX = kx - startX < endX - kx
-              ? Math.max(0, startX - 4 - ((kx - startX) & 7))
-              : Math.min(fullW - 1, endX + 4 + ((endX - kx) & 7));
-            const sp = (row + srcX) * 4;
-            const sBase = Math.max(0, Math.min(fullW - 1, srcX > startX ? endX + 1 : startX - 1));
-            const bp2 = (row + sBase) * 4;
-            const texR = (out[sp] - out[bp2]) * 0.35;
-            const texG = (out[sp + 1] - out[bp2 + 1]) * 0.35;
-            const texB = (out[sp + 2] - out[bp2 + 2]) * 0.35;
-
-            out[p] = Math.max(0, Math.min(255, out[p] + texR));
-            out[p + 1] = Math.max(0, Math.min(255, out[p + 1] + texG));
-            out[p + 2] = Math.max(0, Math.min(255, out[p + 2] + texB));
             out[p + 3] = 255;
-            known[fi] = 1;
           }
         }
       }
 
       bgCtx.putImageData(outImg, 0, 0);
+
+      // Softly feather & smooth ONLY the inpainted hole region so zero blocky edges or streaks remain
+      try {
+        const maskC = document.createElement('canvas');
+        maskC.width = fullW;
+        maskC.height = fullH;
+        const mCtx = maskC.getContext('2d');
+        const mImg = mCtx.createImageData(fullW, fullH);
+        const md = mImg.data;
+        for (let i = 0; i < fullN; i++) {
+          const p = i * 4;
+          md[p] = 255;
+          md[p + 1] = 255;
+          md[p + 2] = 255;
+          md[p + 3] = known[i] ? 0 : 255;
+        }
+        mCtx.putImageData(mImg, 0, 0);
+
+        const blurC = document.createElement('canvas');
+        blurC.width = fullW;
+        blurC.height = fullH;
+        const bCtx = blurC.getContext('2d');
+        bCtx.filter = 'blur(32px)';
+        bCtx.drawImage(this.bgCanvas, 0, 0, fullW, fullH);
+        bCtx.filter = 'none';
+        bCtx.globalCompositeOperation = 'destination-in';
+        bCtx.filter = 'blur(18px)';
+        bCtx.drawImage(maskC, 0, 0, fullW, fullH);
+
+        bgCtx.drawImage(blurC, 0, 0, fullW, fullH);
+      } catch (_) {}
+
       this.inpaintKnown = known;
       this.builtWithMl = this.mlReady;
       this.hasInpaint = true;
@@ -957,16 +973,8 @@
       targetCtx.save();
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.imageSmoothingQuality = 'high';
-      const ox = Math.abs(this.flowDx) < 2 ? 0 : Math.max(-16, Math.min(16, Math.round(this.flowDx)));
-      const oy = Math.abs(this.flowDy) < 2 ? 0 : Math.max(-16, Math.min(16, Math.round(this.flowDy)));
-      if (ox === 0 && oy === 0) {
-        targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
-      } else {
-        // Overscan slightly by |ox|,|oy| so shifted edges never expose blank strips
-        const padX = Math.abs(ox);
-        const padY = Math.abs(oy);
-        targetCtx.drawImage(this.bgCanvas, ox - padX, oy - padY, width + padX * 2, height + padY * 2);
-      }
+      // Keep empty room rock-steady (no optical-flow jitter/jumping)
+      targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
       targetCtx.restore();
     }
   }
