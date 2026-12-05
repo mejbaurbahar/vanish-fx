@@ -56,6 +56,7 @@
       this.learningFrames = 120;
       this.initialized = false;
       this.hasInpaint = false;
+      this.builtWithMl = false;
 
       // Analysis canvas (160x120)
       this.procCanvas = document.createElement('canvas');
@@ -463,7 +464,7 @@
             const conf = this.mlMask[i];
             if (conf > 0.25) mlFgCount++;
             const wasFg = this.mask[i] > 128;
-            const isFg = wasFg ? conf > 0.30 : conf > 0.52;
+            const isFg = wasFg ? conf > 0.25 : conf > 0.42;
             this.mask[i] = isFg ? 255 : 0;
 
             if (conf < 0.06 && motion < 12) {
@@ -564,6 +565,13 @@
       // Track camera shift via block-matching optical flow while vanished
       if (state === 'vanished') {
         this._updateOpticalFlow(data);
+        if (useMl && !this.hasCleanPlate) {
+          if (!this.builtWithMl) {
+            this.buildEmptyRoom(videoEl);
+          } else if (this.hasInpaint && this.frameCount % 6 === 0) {
+            this._healEmptyRoomWhileVanished(videoEl);
+          }
+        }
       } else {
         this.flowAnchorProc = null;
         this.flowDx = 0;
@@ -609,6 +617,7 @@
         }
         if (masked) continue;
 
+        let zeroSad = 0;
         let bestDx = 0, bestDy = 0, bestSad = Infinity;
         for (let dy = -3; dy <= 3; dy++) {
           for (let dx = -3; dx <= 3; dx++) {
@@ -627,6 +636,7 @@
                   Math.abs(anchor[ap + 2] - procData[cp + 2]);
               }
             }
+            if (dx === 0 && dy === 0) zeroSad = sad;
             if (sad < bestSad) {
               bestSad = sad;
               bestDx = dx;
@@ -634,18 +644,36 @@
             }
           }
         }
+        // Ignore webcam noise/exposure flicker: require >22% SAD improvement over (0,0)
+        if (bestSad >= zeroSad * 0.78) {
+          bestDx = 0;
+          bestDy = 0;
+        }
         sumDx += bestDx;
         sumDy += bestDy;
         validBlocks++;
       }
 
-      if (validBlocks > 0) {
-        const scaleX = this.fullW / procW;
-        const scaleY = this.fullH / procH;
-        const targetDx = (sumDx / validBlocks) * scaleX;
-        const targetDy = (sumDy / validBlocks) * scaleY;
-        this.flowDx = this.flowDx * 0.7 + targetDx * 0.3;
-        this.flowDy = this.flowDy * 0.7 + targetDy * 0.3;
+      if (validBlocks >= 2) {
+        const avgDx = sumDx / validBlocks;
+        const avgDy = sumDy / validBlocks;
+        // Deadzone for stationary cameras (prevents 4-8px quantization jumping)
+        if (Math.abs(avgDx) < 0.75 && Math.abs(avgDy) < 0.75) {
+          this.flowDx *= 0.7;
+          this.flowDy *= 0.7;
+          if (Math.abs(this.flowDx) < 0.5) this.flowDx = 0;
+          if (Math.abs(this.flowDy) < 0.5) this.flowDy = 0;
+        } else {
+          const scaleX = this.fullW / procW;
+          const scaleY = this.fullH / procH;
+          const targetDx = avgDx * scaleX;
+          const targetDy = avgDy * scaleY;
+          this.flowDx = this.flowDx * 0.8 + targetDx * 0.2;
+          this.flowDy = this.flowDy * 0.8 + targetDy * 0.2;
+        }
+      } else {
+        this.flowDx = 0;
+        this.flowDy = 0;
       }
     }
 
@@ -686,28 +714,28 @@
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.14) ? 255 : 0;
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.10) ? 255 : 0;
       }
       const r = Math.max(6, Math.round(procW * 0.042));
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
         tmp.set(removeMask);
-        for (let y = 1; y < procH - 1; y++) {
+        for (let y = 0; y < procH; y++) {
           const row = y * procW;
-          for (let x = 2; x < procW - 2; x++) {
+          for (let x = 0; x < procW; x++) {
             const idx = row + x;
-            if (tmp[idx] || tmp[idx - 1] || tmp[idx + 1] || tmp[idx - procW] || tmp[idx + procW]) {
+            if (
+              tmp[idx] ||
+              (x > 0 && tmp[idx - 1]) ||
+              (x < procW - 1 && tmp[idx + 1]) ||
+              (y > 0 && tmp[idx - procW]) ||
+              (y < procH - 1 && tmp[idx + procW])
+            ) {
               removeMask[idx] = 255;
             }
           }
         }
-      }
-      for (let y = 0; y < procH; y++) {
-        removeMask[y * procW] = 0;
-        removeMask[y * procW + 1] = 0;
-        removeMask[y * procW + procW - 2] = 0;
-        removeMask[y * procW + procW - 1] = 0;
       }
     }
 
@@ -830,14 +858,17 @@
             const hg = out[lp + 1] * (1 - t) + out[rp + 1] * t;
             const hb = out[lp + 2] * (1 - t) + out[rp + 2] * t;
 
-            // Blend vertical & horizontal estimates weighted by proximity to edges
-            // Prefer vertical continuation for curtains/walls when vertical boundary exists
-            if (hasVert[fi] && (hasLeft || hasRight)) {
+            // Blend vertical & horizontal estimates; if one horizontal side touches frame edge, prefer vertical continuation
+            if (hasVert[fi] && hasLeft && hasRight) {
               const wV = 0.65;
               const wH = 0.35;
               out[p] = vertRGBA[p] * wV + hr * wH;
               out[p + 1] = vertRGBA[p + 1] * wV + hg * wH;
               out[p + 2] = vertRGBA[p + 2] * wV + hb * wH;
+            } else if (hasVert[fi] && (hasLeft || hasRight)) {
+              out[p] = vertRGBA[p] * 0.9 + hr * 0.1;
+              out[p + 1] = vertRGBA[p + 1] * 0.9 + hg * 0.1;
+              out[p + 2] = vertRGBA[p + 2] * 0.9 + hb * 0.1;
             } else if (hasVert[fi]) {
               out[p] = vertRGBA[p];
               out[p + 1] = vertRGBA[p + 1];
@@ -869,17 +900,72 @@
       }
 
       bgCtx.putImageData(outImg, 0, 0);
+      this.inpaintKnown = known;
+      this.builtWithMl = this.mlReady;
       this.hasInpaint = true;
+    }
+
+    /**
+     * While vanished, if the person moves out of previously occluded areas
+     * (mlMask < 0.05), replace interpolated pixels with real live room pixels.
+     */
+    _healEmptyRoomWhileVanished(videoEl) {
+      if (!videoEl || !this.inpaintKnown) return;
+      const { fullW, fullH, procW, procH, mlMask, fullAtlasData, fullAtlasInit, liveFullCtx, bgCtx, inpaintKnown } = this;
+      liveFullCtx.drawImage(videoEl, 0, 0, fullW, fullH);
+      const liveData = liveFullCtx.getImageData(0, 0, fullW, fullH).data;
+      const bgImg = bgCtx.getImageData(0, 0, fullW, fullH);
+      const out = bgImg.data;
+      const atlas = fullAtlasData.data;
+      const sxScale = procW / fullW;
+      const syScale = procH / fullH;
+      let changed = false;
+
+      for (let y = 0; y < fullH; y++) {
+        const py = Math.min(procH - 1, (y * syScale) | 0);
+        const pRow = py * procW;
+        const fRow = y * fullW;
+        for (let x = 0; x < fullW; x++) {
+          const fi = fRow + x;
+          if (inpaintKnown[fi]) continue;
+          const px = Math.min(procW - 1, (x * sxScale) | 0);
+          // Require a small 1-cell margin of low ML confidence so edges stay clean
+          const pi = pRow + px;
+          if (mlMask[pi] >= 0.05) continue;
+          const p = fi * 4;
+          out[p] = liveData[p];
+          out[p + 1] = liveData[p + 1];
+          out[p + 2] = liveData[p + 2];
+          out[p + 3] = 255;
+          atlas[p] = liveData[p];
+          atlas[p + 1] = liveData[p + 1];
+          atlas[p + 2] = liveData[p + 2];
+          atlas[p + 3] = 255;
+          fullAtlasInit[fi] = 1;
+          inpaintKnown[fi] = 1;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        bgCtx.putImageData(bgImg, 0, 0);
+      }
     }
 
     drawEmptyRoom(targetCtx, width, height) {
       targetCtx.save();
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.imageSmoothingQuality = 'high';
-      // Apply optical flow stabilization offset so camera nudges don't flicker or jump
-      const ox = Math.max(-18, Math.min(18, this.flowDx));
-      const oy = Math.max(-18, Math.min(18, this.flowDy));
-      targetCtx.drawImage(this.bgCanvas, ox, oy, width, height);
+      const ox = Math.abs(this.flowDx) < 2 ? 0 : Math.max(-16, Math.min(16, Math.round(this.flowDx)));
+      const oy = Math.abs(this.flowDy) < 2 ? 0 : Math.max(-16, Math.min(16, Math.round(this.flowDy)));
+      if (ox === 0 && oy === 0) {
+        targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
+      } else {
+        // Overscan slightly by |ox|,|oy| so shifted edges never expose blank strips
+        const padX = Math.abs(ox);
+        const padY = Math.abs(oy);
+        targetCtx.drawImage(this.bgCanvas, ox - padX, oy - padY, width + padX * 2, height + padY * 2);
+      }
       targetCtx.restore();
     }
   }
