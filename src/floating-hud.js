@@ -32,11 +32,12 @@
     laserPointer: false,
     presenterName: '',
     aiCopilotEnabled: false,
-    aiProvider: 'chatgpt_web',
+    aiProvider: 'openai_api',
     listenLang: 'auto',
     answerLang: 'auto',
     openaiApiKey: '',
     geminiApiKey: '',
+    grokApiKey: '',
     copilotRole: '',
   };
 
@@ -412,9 +413,9 @@
                   <div class="field">
                     <span class="lbl">AI Engine</span>
                     <select id="hudAiProvider">
-                      <option value="chatgpt_web">Free ChatGPT</option>
-                      <option value="gemini">Gemini (Free Tier)</option>
-                      <option value="openai_api">OpenAI API Key</option>
+                      <option value="openai_api">ChatGPT / OpenAI API Key</option>
+                      <option value="gemini">Google Gemini API Key</option>
+                      <option value="grok">xAI Grok API Key</option>
                     </select>
                   </div>
                   <div class="field">
@@ -458,8 +459,12 @@
                   <input type="password" id="hudGeminiKey" placeholder="AIza... Gemini API Key" />
                   <button type="button" class="key-btn" id="hudTestGeminiBtn">Test</button>
                 </div>
+                <div class="key-row" id="hudGrokKeyRow" style="display:none;">
+                  <input type="password" id="hudGrokKey" placeholder="xai-... Grok API Key" />
+                  <button type="button" class="key-btn" id="hudTestGrokBtn">Test</button>
+                </div>
                 <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
-                <div class="lbl" id="hudKeyStatus">Uses your logged-in chatgpt.com (Free)</div>
+                <div class="lbl" id="hudKeyStatus">API key required (OpenAI, Gemini, or Grok)</div>
               </div>
               <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
               <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
@@ -552,6 +557,10 @@
       savePatch({ geminiApiKey: e.target.value.trim() });
       syncCopilotListener();
     });
+    q('hudGrokKey').addEventListener('input', (e) => {
+      savePatch({ grokApiKey: e.target.value.trim() });
+      syncCopilotListener();
+    });
     q('hudCopilotRole').addEventListener('input', (e) => savePatch({ copilotRole: e.target.value }));
     q('hudTestKeyBtn').addEventListener('click', () => {
       const key = (q('hudOpenaiKey').value || '').trim();
@@ -565,6 +574,13 @@
       q('hudKeyStatus').textContent = 'Checking Gemini key...';
       chrome.runtime.sendMessage({ type: 'VALIDATE_GEMINI_KEY', apiKey: key }, (res) => {
         q('hudKeyStatus').textContent = res && res.ok ? '✓ Valid Gemini API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+      });
+    });
+    q('hudTestGrokBtn').addEventListener('click', () => {
+      const key = (q('hudGrokKey').value || '').trim();
+      q('hudKeyStatus').textContent = 'Checking Grok key...';
+      chrome.runtime.sendMessage({ type: 'VALIDATE_GROK_KEY', apiKey: key }, (res) => {
+        q('hudKeyStatus').textContent = res && res.ok ? '✓ Valid Grok API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
       });
     });
 
@@ -645,20 +661,22 @@
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
     q('hudCopilotEnabled').checked = Boolean(currentCfg.aiCopilotEnabled);
-    const prov = currentCfg.aiProvider === 'openai_api' || currentCfg.aiProvider === 'gemini' ? currentCfg.aiProvider : 'chatgpt_web';
+    const prov = currentCfg.aiProvider === 'gemini' || currentCfg.aiProvider === 'grok' ? currentCfg.aiProvider : 'openai_api';
     q('hudAiProvider').value = prov;
     q('hudAnswerLang').value = currentCfg.answerLang || 'auto';
     q('hudListenLang').value = currentCfg.listenLang || 'auto';
     q('hudApiKeyRow').style.display = prov === 'openai_api' ? 'flex' : 'none';
     q('hudGeminiKeyRow').style.display = prov === 'gemini' ? 'flex' : 'none';
+    q('hudGrokKeyRow').style.display = prov === 'grok' ? 'flex' : 'none';
     q('hudKeyStatus').textContent =
-      prov === 'openai_api'
-        ? 'Uses your OpenAI API key (GPT-4o-mini)'
-        : prov === 'gemini'
-          ? 'Uses Google Gemini 2.0 Flash (Free Tier + Vision)'
-          : 'Uses your logged-in chatgpt.com (Free)';
+      prov === 'gemini'
+        ? 'Gemini API Key required (gemini-2.0-flash)'
+        : prov === 'grok'
+          ? 'xAI Grok API Key required (grok-3-mini)'
+          : 'OpenAI / ChatGPT API Key required (gpt-4o-mini)';
     if (document.activeElement !== q('hudOpenaiKey')) q('hudOpenaiKey').value = currentCfg.openaiApiKey || '';
     if (document.activeElement !== q('hudGeminiKey')) q('hudGeminiKey').value = currentCfg.geminiApiKey || '';
+    if (document.activeElement !== q('hudGrokKey')) q('hudGrokKey').value = currentCfg.grokApiKey || '';
     if (document.activeElement !== q('hudCopilotRole')) q('hudCopilotRole').value = currentCfg.copilotRole || '';
     syncCopilotListener();
 
@@ -728,19 +746,21 @@
   let copilotListener = null;
   let lastCopilotQuestion = '';
 
+  function hasActiveApiKey() {
+    const provider = currentCfg.aiProvider === 'gemini' || currentCfg.aiProvider === 'grok' ? currentCfg.aiProvider : 'openai_api';
+    if (provider === 'gemini') return Boolean((currentCfg.geminiApiKey || '').trim());
+    if (provider === 'grok') return Boolean((currentCfg.grokApiKey || '').trim());
+    return Boolean((currentCfg.openaiApiKey || '').trim());
+  }
+
   function syncCopilotListener() {
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
       copilotListener = new window.__VanishCopilotListener((qText) => askCopilot(qText));
     }
     if (copilotListener) {
-      const provider = currentCfg.aiProvider || 'chatgpt_web';
-      const canAsk =
-        provider === 'chatgpt_web' ||
-        (provider === 'gemini' && Boolean((currentCfg.geminiApiKey || '').trim())) ||
-        (provider === 'openai_api' && Boolean((currentCfg.openaiApiKey || '').trim()));
       copilotListener.configure({
         enabled: Boolean(currentCfg.aiCopilotEnabled) && isMeetingSite(),
-        canAsk,
+        canAsk: hasActiveApiKey(),
         listenLang: currentCfg.listenLang || 'auto',
       });
     }
@@ -756,6 +776,12 @@
     card.classList.add('open');
     if (swBtn) swBtn.style.display = 'none';
     qEl.textContent = msgType === 'ASK_SCREEN' ? '📸 Screen AI Analysis' : `Q: ${question}`;
+
+    if (!hasActiveApiKey()) {
+      aEl.textContent = '⚠️ API key required. Add your OpenAI (ChatGPT), Gemini, or Grok API key in ⚙ Settings.';
+      return;
+    }
+
     aEl.textContent = 'Thinking...';
 
     if (pipWin && !pipWin.closed) {
@@ -780,14 +806,6 @@
         }
       } else if (msg.type === 'ERROR') {
         aEl.textContent = `⚠️ ${msg.error}`;
-        if (msg.canSwitchFree && swBtn) {
-          swBtn.style.display = 'block';
-          swBtn.onclick = () => {
-            savePatch({ aiProvider: 'chatgpt_web' });
-            hydrateUI();
-            if (lastCopilotQuestion) askCopilot(lastCopilotQuestion);
-          };
-        }
       }
     });
     copilotPort.postMessage({ type: msgType, question });

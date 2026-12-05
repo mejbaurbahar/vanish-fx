@@ -17,8 +17,8 @@
   "host_permissions": [
     "<all_urls>",
     "https://api.openai.com/*",
-    "https://chatgpt.com/*",
-    "https://generativelanguage.googleapis.com/*"
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.x.ai/*"
   ],
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -107,12 +107,6 @@
         "src/floating-hud.js"
       ],
       "run_at": "document_start",
-      "world": "ISOLATED"
-    },
-    {
-      "matches": ["https://chatgpt.com/*"],
-      "js": ["src/chatgpt-bridge.js"],
-      "run_at": "document_idle",
       "world": "ISOLATED"
     }
   ]

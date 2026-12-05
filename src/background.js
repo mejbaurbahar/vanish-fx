@@ -55,30 +55,34 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   }
 });
 
-// Validate user's OpenAI / Gemini API key from popup/HUD settings
+function validateBearerKey(url, rawKey, label, sendResponse) {
+  const key = (rawKey || '').trim();
+  if (!key) {
+    sendResponse({ ok: false, error: `${label} API key is empty.` });
+    return true;
+  }
+  fetch(url, { headers: { Authorization: `Bearer ${key}` } })
+    .then(async (res) => {
+      if (res.ok) {
+        sendResponse({ ok: true });
+      } else {
+        const body = await res.json().catch(() => ({}));
+        sendResponse({ ok: false, error: (body.error && body.error.message) || `HTTP ${res.status}` });
+      }
+    })
+    .catch((err) => sendResponse({ ok: false, error: String(err) }));
+  return true;
+}
+
+// Validate user's OpenAI / Gemini / Grok API key from popup/HUD settings
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg) return;
   if (msg.type === 'VALIDATE_OPENAI_KEY') {
-    const key = (msg.apiKey || '').trim();
-    if (!key) {
-      sendResponse({ ok: false, error: 'API key is empty.' });
-      return;
-    }
-    fetch('https://api.openai.com/v1/models', {
-      headers: { Authorization: `Bearer ${key}` },
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          sendResponse({ ok: true });
-        } else {
-          const body = await res.json().catch(() => ({}));
-          sendResponse({ ok: false, error: (body.error && body.error.message) || `HTTP ${res.status}` });
-        }
-      })
-      .catch((err) => sendResponse({ ok: false, error: String(err) }));
-    return true;
+    return validateBearerKey('https://api.openai.com/v1/models', msg.apiKey, 'OpenAI', sendResponse);
   }
-
+  if (msg.type === 'VALIDATE_GROK_KEY') {
+    return validateBearerKey('https://api.x.ai/v1/models', msg.apiKey, 'Grok', sendResponse);
+  }
   if (msg.type === 'VALIDATE_GEMINI_KEY') {
     const key = (msg.apiKey || '').trim();
     if (!key) {
@@ -98,47 +102,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 });
 
-// Forward streaming updates from chatgpt.com bridge to active AI Copilot port
-const copilotStreams = new Map();
-
-chrome.runtime.onMessage.addListener((msg) => {
-  if (!msg || msg.type !== 'CHATGPT_WEB_STREAM') return;
-  const entry = copilotStreams.get(msg.requestId);
-  if (!entry) return;
-  try {
-    if (msg.fullText) {
-      entry.port.postMessage({ type: 'REPLACE', text: msg.fullText });
-    }
-    if (msg.done) {
-      entry.port.postMessage({ type: 'DONE' });
-      copilotStreams.delete(msg.requestId);
-    }
-  } catch (_) {
-    copilotStreams.delete(msg.requestId);
-  }
-});
-
-async function ensureChatGptTab() {
-  const tabs = await chrome.tabs.query({ url: 'https://chatgpt.com/*' });
-  if (tabs && tabs.length > 0) return tabs[0];
-  const created = await chrome.tabs.create({ url: 'https://chatgpt.com/', active: false });
-  await new Promise((resolve) => {
-    const listener = (tabId, info) => {
-      if (tabId === created.id && info.status === 'complete') {
-        chrome.tabs.onUpdated.removeListener(listener);
-        setTimeout(resolve, 1200);
-      }
-    };
-    chrome.tabs.onUpdated.addListener(listener);
-    setTimeout(() => {
-      chrome.tabs.onUpdated.removeListener(listener);
-      resolve();
-    }, 10000);
-  });
-  return created;
-}
-
-// Ultra-fast streaming ChatGPT answers over Extension Port (Free chatgpt.com OR OpenAI API)
+// Ultra-fast streaming AI answers over Extension Port (API key required: OpenAI, Gemini, or Grok)
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'AI_COPILOT_STREAM') return;
   let activeController = null;
@@ -147,9 +111,6 @@ chrome.runtime.onConnect.addListener((port) => {
     if (activeController) {
       try { activeController.abort(); } catch (_) {}
       activeController = null;
-    }
-    for (const [reqId, entry] of copilotStreams.entries()) {
-      if (entry.port === port) copilotStreams.delete(reqId);
     }
   });
 
@@ -161,14 +122,31 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     activeController = new AbortController();
 
-    const { aiProvider, openaiApiKey, geminiApiKey, copilotRole, answerLang } =
+    const { aiProvider, openaiApiKey, geminiApiKey, grokApiKey, copilotRole, answerLang } =
       await chrome.storage.local.get({
-        aiProvider: 'chatgpt_web',
+        aiProvider: 'openai_api',
         openaiApiKey: '',
         geminiApiKey: '',
+        grokApiKey: '',
         copilotRole: '',
         answerLang: 'auto',
       });
+
+    const provider = aiProvider === 'gemini' || aiProvider === 'grok' ? aiProvider : 'openai_api';
+    const activeKey =
+      provider === 'gemini'
+        ? (geminiApiKey || '').trim()
+        : provider === 'grok'
+          ? (grokApiKey || '').trim()
+          : (openaiApiKey || '').trim();
+
+    if (!activeKey) {
+      port.postMessage({
+        type: 'ERROR',
+        error: 'API key required. Add your OpenAI (ChatGPT), Gemini, or Grok API key in Settings to use AI Copilot.',
+      });
+      return;
+    }
 
     const langRule =
       answerLang && answerLang !== 'auto'
@@ -203,12 +181,8 @@ chrome.runtime.onConnect.addListener((port) => {
         langRule +
         (copilotRole ? ` Role: ${copilotRole}` : '');
 
-    if (aiProvider === 'gemini') {
-      const gKey = (geminiApiKey || '').trim();
-      if (!gKey) {
-        port.postMessage({ type: 'ERROR', error: 'No Gemini API key set. Add your key or switch to Free ChatGPT.', canSwitchFree: true });
-        return;
-      }
+    if (provider === 'gemini') {
+      const gKey = activeKey;
       try {
         const parts = [{ text: `${sysPrompt}\n\n${msg.question || 'Solve or summarize what is on this screen.'}` }];
         if (isScreen && screenBase64) {
@@ -229,7 +203,7 @@ chrome.runtime.onConnect.addListener((port) => {
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
           const rawMsg = (errBody.error && errBody.error.message) || `Gemini HTTP ${res.status}`;
-          port.postMessage({ type: 'ERROR', error: rawMsg, canSwitchFree: true });
+          port.postMessage({ type: 'ERROR', error: rawMsg });
           return;
         }
         const reader = res.body.getReader();
@@ -254,50 +228,26 @@ chrome.runtime.onConnect.addListener((port) => {
         port.postMessage({ type: 'DONE' });
       } catch (err) {
         if (err && err.name === 'AbortError') return;
-        port.postMessage({ type: 'ERROR', error: String(err), canSwitchFree: true });
+        port.postMessage({ type: 'ERROR', error: String(err) });
       }
       return;
     }
 
-    if (aiProvider === 'chatgpt_web') {
-      if (isScreen) {
-        port.postMessage({ type: 'ERROR', error: 'Screen AI Vision requires Gemini API or OpenAI API.' });
-        return;
-      }
-      try {
-        const tab = await ensureChatGptTab();
-        const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        copilotStreams.set(requestId, { port });
-        const prompt = `${sysPrompt}\n\nQuestion: ${msg.question}`;
-        chrome.tabs.sendMessage(tab.id, { type: 'CHATGPT_ASK', requestId, prompt }, (res) => {
-          if (chrome.runtime.lastError || !res || !res.ok) {
-            copilotStreams.delete(requestId);
-            const errText = (res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || 'Open chatgpt.com and log in first.';
-            try { port.postMessage({ type: 'ERROR', error: errText }); } catch (_) {}
-          }
-        });
-      } catch (err) {
-        try { port.postMessage({ type: 'ERROR', error: String(err) }); } catch (_) {}
-      }
-      return;
-    }
-
-    const key = (openaiApiKey || '').trim();
-    if (!key) {
-      port.postMessage({ type: 'ERROR', error: 'No OpenAI API key set. Switch to Free ChatGPT Account or add a key in Settings.' });
-      return;
-    }
+    const isGrok = provider === 'grok';
+    const endpoint = isGrok ? 'https://api.x.ai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+    const model = isGrok ? (isScreen ? 'grok-2-vision-1212' : 'grok-3-mini') : 'gpt-4o-mini';
+    const providerLabel = isGrok ? 'Grok' : 'OpenAI';
 
     try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         signal: activeController.signal,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${key}`,
+          Authorization: `Bearer ${activeKey}`,
         },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
+          model,
           stream: true,
           temperature: 0.2,
           max_tokens: isScreen ? 220 : 110,
@@ -318,14 +268,14 @@ chrome.runtime.onConnect.addListener((port) => {
 
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        const rawMsg = (errBody.error && errBody.error.message) || `OpenAI HTTP ${res.status}`;
+        const rawMsg = (errBody.error && errBody.error.message) || `${providerLabel} HTTP ${res.status}`;
         const friendly =
           res.status === 401
-            ? 'Invalid OpenAI API key. Check your key or switch to Free ChatGPT.'
+            ? `Invalid ${providerLabel} API key. Check your key in Settings.`
             : res.status === 429 && /quota|credit|billing/i.test(rawMsg)
-              ? 'OpenAI API key has no credits. Switch to Free ChatGPT or add billing credits.'
+              ? `${providerLabel} API key has no credits or hit rate limit.`
               : rawMsg;
-        port.postMessage({ type: 'ERROR', error: friendly, canSwitchFree: true });
+        port.postMessage({ type: 'ERROR', error: friendly });
         return;
       }
 

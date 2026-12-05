@@ -16,11 +16,12 @@ const DEFAULT_SETTINGS = {
   laserPointer: false,
   presenterName: '',
   aiCopilotEnabled: false,
-  aiProvider: 'chatgpt_web',
+  aiProvider: 'openai_api',
   listenLang: 'auto',
   answerLang: 'auto',
   openaiApiKey: '',
   geminiApiKey: '',
+  grokApiKey: '',
   copilotRole: '',
 };
 
@@ -64,6 +65,9 @@ const els = {
   geminiKeyHead: document.getElementById('geminiKeyHead'),
   geminiApiKey: document.getElementById('geminiApiKey'),
   testGeminiKeyBtn: document.getElementById('testGeminiKeyBtn'),
+  grokKeyHead: document.getElementById('grokKeyHead'),
+  grokApiKey: document.getElementById('grokApiKey'),
+  testGrokKeyBtn: document.getElementById('testGrokKeyBtn'),
   copilotRole: document.getElementById('copilotRole'),
   testApiKeyBtn: document.getElementById('testApiKeyBtn'),
   apiKeyStatus: document.getElementById('apiKeyStatus'),
@@ -140,17 +144,20 @@ function renderState(st) {
 function syncProviderUI(provider) {
   const isApi = provider === 'openai_api';
   const isGemini = provider === 'gemini';
+  const isGrok = provider === 'grok';
   els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
   els.openaiApiKey.style.display = isApi ? 'block' : 'none';
   els.geminiKeyHead.style.display = isGemini ? 'flex' : 'none';
   els.geminiApiKey.style.display = isGemini ? 'block' : 'none';
+  els.grokKeyHead.style.display = isGrok ? 'flex' : 'none';
+  els.grokApiKey.style.display = isGrok ? 'block' : 'none';
 
   const statusMap = {
-    openai_api: 'Uses your OpenAI API key (GPT-4o-mini + Vision)',
-    gemini: 'Uses Google Gemini 2.0 Flash (Free Tier + Vision)',
-    chatgpt_web: 'Uses your logged-in chatgpt.com (Free)',
+    openai_api: 'OpenAI / ChatGPT API Key required (gpt-4o-mini + Vision)',
+    gemini: 'Google Gemini API Key required (gemini-2.0-flash + Vision)',
+    grok: 'xAI Grok API Key required (grok-3-mini + Vision)',
   };
-  els.apiKeyStatus.textContent = statusMap[provider] || statusMap.chatgpt_web;
+  els.apiKeyStatus.textContent = statusMap[provider] || statusMap.openai_api;
 }
 
 chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
@@ -175,12 +182,13 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
   els.aiCopilotToggle.checked = Boolean(cfg.aiCopilotEnabled);
 
-  els.aiProvider.value = cfg.aiProvider === 'openai_api' || cfg.aiProvider === 'gemini' ? cfg.aiProvider : 'chatgpt_web';
+  els.aiProvider.value = cfg.aiProvider === 'gemini' || cfg.aiProvider === 'grok' ? cfg.aiProvider : 'openai_api';
   els.answerLang.value = cfg.answerLang || 'auto';
   els.listenLang.value = cfg.listenLang || 'auto';
   syncProviderUI(els.aiProvider.value);
   els.openaiApiKey.value = cfg.openaiApiKey || '';
   els.geminiApiKey.value = cfg.geminiApiKey || '';
+  els.grokApiKey.value = cfg.grokApiKey || '';
   els.copilotRole.value = cfg.copilotRole || '';
 
   els.dirButtons.forEach((btn) => {
@@ -252,6 +260,7 @@ els.answerLang.addEventListener('change', () => saveSetting({ answerLang: els.an
 els.listenLang.addEventListener('change', () => saveSetting({ listenLang: els.listenLang.value }));
 els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
 els.geminiApiKey.addEventListener('input', () => saveSetting({ geminiApiKey: els.geminiApiKey.value.trim() }));
+els.grokApiKey.addEventListener('input', () => saveSetting({ grokApiKey: els.grokApiKey.value.trim() }));
 els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -274,6 +283,14 @@ els.testGeminiKeyBtn.addEventListener('click', () => {
   els.apiKeyStatus.textContent = 'Checking Gemini key...';
   chrome.runtime.sendMessage({ type: 'VALIDATE_GEMINI_KEY', apiKey: key }, (res) => {
     els.apiKeyStatus.textContent = res && res.ok ? '✓ Valid Gemini API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+  });
+});
+
+els.testGrokKeyBtn.addEventListener('click', () => {
+  const key = (els.grokApiKey.value || '').trim();
+  els.apiKeyStatus.textContent = 'Checking Grok key...';
+  chrome.runtime.sendMessage({ type: 'VALIDATE_GROK_KEY', apiKey: key }, (res) => {
+    els.apiKeyStatus.textContent = res && res.ok ? '✓ Valid Grok API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
   });
 });
 

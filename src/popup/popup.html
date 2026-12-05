@@ -204,9 +204,9 @@
           <div class="control-item">
             <label class="lbl" for="aiProvider">AI Engine</label>
             <select id="aiProvider" class="select">
-              <option value="chatgpt_web">Free ChatGPT</option>
-              <option value="gemini">Gemini (Free Tier)</option>
-              <option value="openai_api">OpenAI API Key</option>
+              <option value="openai_api">ChatGPT / OpenAI API Key</option>
+              <option value="gemini">Google Gemini API Key</option>
+              <option value="grok">xAI Grok API Key</option>
             </select>
           </div>
           <div class="control-item">
@@ -259,8 +259,14 @@
           </div>
           <input type="password" id="geminiApiKey" class="select" placeholder="AIza... (aistudio.google.com)" style="width:100%;display:none;" />
 
+          <div class="control-head" id="grokKeyHead" style="display:none;">
+            <label for="grokApiKey">xAI Grok API Key</label>
+            <button type="button" id="testGrokKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
+          </div>
+          <input type="password" id="grokApiKey" class="select" placeholder="xai-... (console.x.ai)" style="width:100%;display:none;" />
+
           <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
-          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your logged-in chatgpt.com (Free)</div>
+          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">API key required (OpenAI, Gemini, or Grok)</div>
         </div>
 
         <div class="toggle-row">
