@@ -48,6 +48,7 @@
   let isMounted = false;
   let isScreenSharing = false;
   let isStealthHidden = false;
+  let isTempCaptureHidden = false;
   let currentCfg = Object.assign({}, DEFAULT_SETTINGS);
   let latestState = {
     state: 'idle',
@@ -882,14 +883,18 @@
         'button[aria-label*="Stop presenting" i], button[aria-label*="Stop sharing" i], button[aria-label*="Stop share" i]'
       )
     );
-    hostEl.style.display = isStealthHidden || isScreenSharing || domPresenting ? 'none' : '';
+    hostEl.style.display = isTempCaptureHidden || isStealthHidden || isScreenSharing || domPresenting ? 'none' : '';
   }
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg) return;
     if (msg.type === 'TOGGLE_HUD_STEALTH') {
       isStealthHidden = !isStealthHidden;
       updateHudVisibility();
+    } else if (msg.type === 'SET_HUD_TEMP_HIDE') {
+      isTempCaptureHidden = Boolean(msg.hidden);
+      updateHudVisibility();
+      sendResponse({ ok: true });
     } else if (msg.type === 'TRIGGER_SCREEN_AI') {
       if (!isMounted) mountHud();
       askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN');

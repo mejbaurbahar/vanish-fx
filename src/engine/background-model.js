@@ -714,9 +714,9 @@
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.10) ? 255 : 0;
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.06) ? 255 : 0;
       }
-      const r = Math.max(6, Math.round(procW * 0.042));
+      const r = Math.max(8, Math.round(procW * 0.055));
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
@@ -910,8 +910,8 @@
      * (mlMask < 0.05), replace interpolated pixels with real live room pixels.
      */
     _healEmptyRoomWhileVanished(videoEl) {
-      if (!videoEl || !this.inpaintKnown) return;
-      const { fullW, fullH, procW, procH, mlMask, fullAtlasData, fullAtlasInit, liveFullCtx, bgCtx, inpaintKnown } = this;
+      if (!videoEl || !this.inpaintKnown || !this.mlReady) return;
+      const { fullW, fullH, procW, procH, mask, mlMask, fullAtlasData, fullAtlasInit, liveFullCtx, bgCtx, inpaintKnown } = this;
       liveFullCtx.drawImage(videoEl, 0, 0, fullW, fullH);
       const liveData = liveFullCtx.getImageData(0, 0, fullW, fullH).data;
       const bgImg = bgCtx.getImageData(0, 0, fullW, fullH);
@@ -929,9 +929,10 @@
           const fi = fRow + x;
           if (inpaintKnown[fi]) continue;
           const px = Math.min(procW - 1, (x * sxScale) | 0);
-          // Require a small 1-cell margin of low ML confidence so edges stay clean
+          // Require confirmed low ML & motion confidence with 1-cell margin so edges never leak
           const pi = pRow + px;
-          if (mlMask[pi] >= 0.05) continue;
+          if (mask[pi] || mlMask[pi] >= 0.03) continue;
+          if ((px > 0 && mlMask[pi - 1] >= 0.08) || (px < procW - 1 && mlMask[pi + 1] >= 0.08)) continue;
           const p = fi * 4;
           out[p] = liveData[p];
           out[p + 1] = liveData[p + 1];

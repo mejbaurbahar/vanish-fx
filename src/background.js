@@ -196,12 +196,22 @@ chrome.runtime.onConnect.addListener((port) => {
     const isScreen = msg.type === 'ASK_SCREEN';
     let screenBase64 = '';
     if (isScreen) {
+      const senderTabId = port.sender && port.sender.tab ? port.sender.tab.id : null;
+      const senderWindowId = port.sender && port.sender.tab ? port.sender.tab.windowId : null;
+      if (senderTabId) {
+        await chrome.tabs.sendMessage(senderTabId, { type: 'SET_HUD_TEMP_HIDE', hidden: true }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 90));
+      }
       try {
-        const dataUrl = await chrome.tabs.captureVisibleTab(null, { format: 'jpeg', quality: 78 });
+        const dataUrl = await chrome.tabs.captureVisibleTab(senderWindowId, { format: 'jpeg', quality: 78 });
         screenBase64 = dataUrl.replace(/^data:image\/jpeg;base64,/, '');
       } catch (err) {
         port.postMessage({ type: 'ERROR', error: `Screen capture failed: ${err && err.message ? err.message : err}` });
         return;
+      } finally {
+        if (senderTabId) {
+          chrome.tabs.sendMessage(senderTabId, { type: 'SET_HUD_TEMP_HIDE', hidden: false }).catch(() => {});
+        }
       }
     }
 
@@ -229,7 +239,10 @@ chrome.runtime.onConnect.addListener((port) => {
           }),
         });
         if (!res.ok) {
-          port.postMessage({ type: 'ERROR', error: `Ollama HTTP ${res.status}. Is Ollama running with ${model}?`, canSwitchFree: true });
+          const hint = res.status === 403
+            ? 'Ollama blocked extension origin (HTTP 403). Restart Ollama with: OLLAMA_ORIGINS="*" ollama serve'
+            : `Ollama HTTP ${res.status}. Is Ollama running with ${model}?`;
+          port.postMessage({ type: 'ERROR', error: hint, canSwitchFree: true });
           return;
         }
         const reader = res.body.getReader();
