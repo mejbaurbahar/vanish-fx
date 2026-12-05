@@ -16,6 +16,7 @@
 - **Category**: Browser Extension / AI Camera Effects / MultimediaApplication
 - **Pricing**: Free ($0 USD)
 - **Developer**: SQATesting Agency (https://www.sqatesting.com/) — Software Development, Web & App, QA Automation, Cyber Security & AI Agents
+- **Support Email**: vanish.support@sqatesting.com (Agency: support@sqatesting.com)
 - **Founder**: Mejbaur Bahar Fagun (https://fagun.sqatesting.com/)
 - **Processing Model**: 100% on-device local processing inside the browser tab. Zero video frames or microphone audio leave the user's device.
 - **Supported Browsers**: Google Chrome (and Chromium browsers like Brave & Arc), Mozilla Firefox, Microsoft Edge, Apple Safari (macOS).
