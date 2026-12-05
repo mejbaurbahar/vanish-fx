@@ -163,7 +163,8 @@
         }
         .btn-icon:hover { background: #d9ff4e; }
         .drawer {
-          display: none; margin-bottom: 10px; width: 326px;
+          display: none; margin-bottom: 10px; width: min(326px, calc(100vw - 24px));
+          max-width: calc(100vw - 24px); box-sizing: border-box;
           background: #eef0ff;
           border: 1.5px solid #0b0b12;
           border-radius: 18px; overflow: hidden;
@@ -212,11 +213,13 @@
         .mode-card.active {
           background: #d9ff4e; box-shadow: 1px 2px 0 #0b0b12; font-weight: 800;
         }
-        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .field { display: flex; flex-direction: column; gap: 4px; }
+        .row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+        .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
         .lbl { font-size: 10.5px; font-weight: 700; color: #525866; display: flex; justify-content: space-between; align-items: center; }
         .lbl b { color: #0b0b12; background: #d9ff4e; border: 1px solid #0b0b12; border-radius: 999px; padding: 0 6px; font-size: 10px; }
         select {
+          width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
           background: #ffffff; color: #0b0b12; border: 1.5px solid #0b0b12;
           border-radius: 999px; padding: 5px 8px; font-family: "Public Sans", sans-serif;
           font-size: 11px; font-weight: 700; outline: none; cursor: pointer;
@@ -243,7 +246,9 @@
         .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
         .copilot-card {
           display: none;
-          width: 340px;
+          width: min(340px, calc(100vw - 24px));
+          max-width: calc(100vw - 24px);
+          box-sizing: border-box;
           background: rgba(11, 15, 28, 0.96);
           color: #f8fafc;
           border: 2px solid #38bdf8;
@@ -259,7 +264,7 @@
         .copilot-q { font-size: 11.5px; color: #cbd5e1; font-weight: 600; border-left: 2px solid #c7fb03; padding-left: 8px; }
         .copilot-a { font-size: 12.5px; line-height: 1.45; color: #ffffff; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
         .copilot-ask-row { display: flex; gap: 6px; }
-        .copilot-ask-row input { flex: 1; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; outline: none; }
+        .copilot-ask-row input { flex: 1; min-width: 0; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; outline: none; }
         .copilot-ask-row button { background: #c7fb03; color: #0b0b12; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
         .key-row { display: flex; gap: 5px; align-items: center; }
         .key-row input { flex: 1; min-width: 0; background: #fff; color: #0b0b12; border: 1.5px solid #0b0b12; border-radius: 8px; padding: 5px 7px; font-size: 11px; }
