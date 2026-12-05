@@ -8,7 +8,7 @@
     target = 'https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX';
   } else if (/Edg\//i.test(ua)) {
     label = 'Microsoft Edge';
-    target = 'https://microsoftedge.microsoft.com/addons/search/Vanish%20FX';
+    target = 'https://microsoftedge.microsoft.com/addons/detail/vanish-fx-%E2%80%93-ai-camera-eff/kgfddjmhgbamgjceediflclhibmdalco';
   } else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) {
     label = 'Safari (Coming Soon)';
     target = 'download.html#safari';
