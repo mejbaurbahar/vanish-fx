@@ -15,6 +15,9 @@ const DEFAULT_SETTINGS = {
   autoFrame: false,
   laserPointer: false,
   presenterName: '',
+  aiCopilotEnabled: false,
+  openaiApiKey: '',
+  copilotRole: '',
 };
 
 const els = {
@@ -48,6 +51,11 @@ const els = {
   voiceAuraToggle: document.getElementById('voiceAuraToggle'),
   autoMuteToggle: document.getElementById('autoMuteToggle'),
   audioConfirmToggle: document.getElementById('audioConfirmToggle'),
+  aiCopilotToggle: document.getElementById('aiCopilotToggle'),
+  openaiApiKey: document.getElementById('openaiApiKey'),
+  copilotRole: document.getElementById('copilotRole'),
+  testApiKeyBtn: document.getElementById('testApiKeyBtn'),
+  apiKeyStatus: document.getElementById('apiKeyStatus'),
 };
 
 function saveSetting(patch) {
@@ -138,6 +146,9 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.voiceAuraToggle.checked = Boolean(cfg.voiceAura);
   els.autoMuteToggle.checked = Boolean(cfg.autoMute);
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
+  els.aiCopilotToggle.checked = Boolean(cfg.aiCopilotEnabled);
+  els.openaiApiKey.value = cfg.openaiApiKey || '';
+  els.copilotRole.value = cfg.copilotRole || '';
 
   els.dirButtons.forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.dir === cfg.dustDirection);
@@ -199,3 +210,13 @@ els.arOrbToggle.addEventListener('change', () => saveSetting({ arOrb: els.arOrbT
 els.voiceAuraToggle.addEventListener('change', () => saveSetting({ voiceAura: els.voiceAuraToggle.checked }));
 els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.autoMuteToggle.checked }));
 els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfirm: els.audioConfirmToggle.checked }));
+els.aiCopilotToggle.addEventListener('change', () => saveSetting({ aiCopilotEnabled: els.aiCopilotToggle.checked }));
+els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
+els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
+els.testApiKeyBtn.addEventListener('click', () => {
+  const key = (els.openaiApiKey.value || '').trim();
+  els.apiKeyStatus.textContent = 'Checking key...';
+  chrome.runtime.sendMessage({ type: 'VALIDATE_OPENAI_KEY', apiKey: key }, (res) => {
+    els.apiKeyStatus.textContent = res && res.ok ? '✓ Valid OpenAI API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+  });
+});

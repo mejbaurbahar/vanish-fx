@@ -31,6 +31,9 @@
     autoFrame: false,
     laserPointer: false,
     presenterName: '',
+    aiCopilotEnabled: false,
+    openaiApiKey: '',
+    copilotRole: '',
   };
 
   let hostEl = null;
@@ -226,8 +229,43 @@
         .room-btn:hover { filter: brightness(1.1); }
         .trow { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #0b0b12; }
         .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
+        .copilot-card {
+          display: none;
+          width: 340px;
+          background: rgba(11, 15, 28, 0.96);
+          color: #f8fafc;
+          border: 2px solid #38bdf8;
+          border-radius: 16px;
+          padding: 12px;
+          box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+          flex-direction: column;
+          gap: 8px;
+          backdrop-filter: blur(12px);
+        }
+        .copilot-card.open { display: flex; }
+        .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; }
+        .copilot-q { font-size: 11.5px; color: #cbd5e1; font-weight: 600; border-left: 2px solid #c7fb03; padding-left: 8px; }
+        .copilot-a { font-size: 12.5px; line-height: 1.45; color: #ffffff; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+        .copilot-ask-row { display: flex; gap: 6px; }
+        .copilot-ask-row input { flex: 1; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; outline: none; }
+        .copilot-ask-row button { background: #c7fb03; color: #0b0b12; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
+        .key-row { display: flex; gap: 5px; align-items: center; }
+        .key-row input { flex: 1; min-width: 0; background: #fff; color: #0b0b12; border: 1.5px solid #0b0b12; border-radius: 8px; padding: 5px 7px; font-size: 11px; }
+        .key-btn { background: #0b0b12; color: #d9ff4e; border: 0; border-radius: 8px; padding: 5px 8px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
       </style>
       <div class="wrap" id="wrap">
+        <div class="copilot-card" id="copilotCard">
+          <div class="copilot-head">
+            <span>🤖 PRIVATE AI ANSWER</span>
+            <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+          </div>
+          <div class="copilot-q" id="copilotQ">Listening for questions...</div>
+          <div class="copilot-a" id="copilotA"></div>
+          <form class="copilot-ask-row" id="copilotForm">
+            <input type="text" id="copilotManualInput" placeholder="Ask anything privately..." />
+            <button type="submit">Ask</button>
+          </form>
+        </div>
         <div class="drawer" id="drawer">
           <div class="ticker">
             <div class="ticker-track">
@@ -338,6 +376,16 @@
             <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
             <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
             <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
+
+            <div class="room-box" style="margin-top:4px;">
+              <label class="trow"><span>🤖 Private AI Answer (Auto)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
+              <div class="key-row">
+                <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
+                <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
+              </div>
+              <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
+              <div class="lbl" id="hudKeyStatus">Stored locally · Streaming GPT-4o-mini</div>
+            </div>
           </div>
         </div>
 
@@ -350,6 +398,7 @@
           <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>SNAP</span></button>
           <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>POSE</span></button>
           <button type="button" class="btn-icon" id="hudPipBtn" title="Pop-out Mini Controller (Private during tab/window share)">⧉</button>
+          <button type="button" class="btn-icon" id="hudCopilotBtn" title="Toggle Private AI Copilot">🤖</button>
           <button type="button" class="btn-icon" id="hudGearBtn" title="Setup & Settings">⚙</button>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
@@ -385,6 +434,32 @@
     q('hudVoiceAura').addEventListener('change', (e) => savePatch({ voiceAura: e.target.checked }));
     q('hudAutoMute').addEventListener('change', (e) => savePatch({ autoMute: e.target.checked }));
     q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
+
+    q('hudCopilotBtn').addEventListener('click', () => q('copilotCard').classList.toggle('open'));
+    q('copilotClose').addEventListener('click', () => q('copilotCard').classList.remove('open'));
+    q('copilotForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = (q('copilotManualInput').value || '').trim();
+      if (!val) return;
+      q('copilotManualInput').value = '';
+      askCopilot(val);
+    });
+    q('hudCopilotEnabled').addEventListener('change', (e) => {
+      savePatch({ aiCopilotEnabled: e.target.checked });
+      syncCopilotListener();
+    });
+    q('hudOpenaiKey').addEventListener('input', (e) => {
+      savePatch({ openaiApiKey: e.target.value.trim() });
+      syncCopilotListener();
+    });
+    q('hudCopilotRole').addEventListener('input', (e) => savePatch({ copilotRole: e.target.value }));
+    q('hudTestKeyBtn').addEventListener('click', () => {
+      const key = (q('hudOpenaiKey').value || '').trim();
+      q('hudKeyStatus').textContent = 'Checking key...';
+      chrome.runtime.sendMessage({ type: 'VALIDATE_OPENAI_KEY', apiKey: key }, (res) => {
+        q('hudKeyStatus').textContent = res && res.ok ? '✓ Valid OpenAI API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+      });
+    });
 
     shadow.querySelectorAll('.mode-card').forEach((card) => {
       card.addEventListener('click', () => {
@@ -462,6 +537,10 @@
     q('hudVoiceAura').checked = Boolean(currentCfg.voiceAura);
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
+    q('hudCopilotEnabled').checked = Boolean(currentCfg.aiCopilotEnabled);
+    if (document.activeElement !== q('hudOpenaiKey')) q('hudOpenaiKey').value = currentCfg.openaiApiKey || '';
+    if (document.activeElement !== q('hudCopilotRole')) q('hudCopilotRole').value = currentCfg.copilotRole || '';
+    syncCopilotListener();
 
     const mode = currentCfg.triggerMode || 'snap';
     shadow.querySelectorAll('.mode-card').forEach((c) => c.classList.toggle('active', c.dataset.mode === mode));
@@ -525,6 +604,57 @@
     syncPipState();
   }
 
+  let copilotPort = null;
+  let copilotListener = null;
+
+  function syncCopilotListener() {
+    if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
+      copilotListener = new window.__VanishCopilotListener((qText) => askCopilot(qText));
+    }
+    if (copilotListener) {
+      copilotListener.configure({
+        enabled: Boolean(currentCfg.aiCopilotEnabled) && isMeetingSite(),
+        hasKey: Boolean((currentCfg.openaiApiKey || '').trim()),
+      });
+    }
+  }
+
+  function askCopilot(question) {
+    if (!shadow) return;
+    const qEl = shadow.getElementById('copilotQ');
+    const aEl = shadow.getElementById('copilotA');
+    const card = shadow.getElementById('copilotCard');
+    card.classList.add('open');
+    qEl.textContent = `Q: ${question}`;
+    aEl.textContent = 'Thinking...';
+
+    if (pipWin && !pipWin.closed) {
+      const pAns = pipWin.document.getElementById('pipCopilotA');
+      if (pAns) pAns.textContent = `Q: ${question}\n...`;
+    }
+
+    try {
+      if (copilotPort) copilotPort.disconnect();
+    } catch (_) {}
+
+    let full = '';
+    copilotPort = chrome.runtime.connect({ name: 'AI_COPILOT_STREAM' });
+    copilotPort.onMessage.addListener((msg) => {
+      if (!msg) return;
+      if (msg.type === 'DELTA') {
+        full += msg.text;
+        aEl.textContent = full;
+        if (pipWin && !pipWin.closed) {
+          const pAns = pipWin.document.getElementById('pipCopilotA');
+          if (pAns) pAns.textContent = full;
+        }
+      } else if (msg.type === 'ERROR') {
+        aEl.textContent = `⚠️ ${msg.error}`;
+      }
+    });
+    copilotPort.postMessage({ type: 'ASK', question });
+  }
+
   function syncPipState() {
     if (!pipWin || pipWin.closed) return;
     const doc = pipWin.document;
@@ -555,7 +685,7 @@
     }
     if (!('documentPictureInPicture' in window)) return;
     try {
-      pipWin = await window.documentPictureInPicture.requestWindow({ width: 310, height: 112 });
+      pipWin = await window.documentPictureInPicture.requestWindow({ width: 320, height: 185 });
       const doc = pipWin.document;
       doc.body.style.cssText = 'margin:0;padding:10px;background:#0f172a;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:8px;';
       doc.body.innerHTML = `
@@ -564,9 +694,10 @@
           <span style="opacity:.65;font-size:11px;">Private Controller</span>
         </div>
         <div style="display:flex;gap:8px;">
-          <button id="pipSnap" style="flex:1;padding:10px;border-radius:10px;border:0;background:#c7fb03;color:#111;font-weight:800;cursor:pointer;">🫰 SNAP</button>
-          <button id="pipPose" style="flex:1;padding:10px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer;">∞ POSE</button>
+          <button id="pipSnap" style="flex:1;padding:9px;border-radius:10px;border:0;background:#c7fb03;color:#111;font-weight:800;cursor:pointer;">🫰 SNAP</button>
+          <button id="pipPose" style="flex:1;padding:9px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer;">∞ POSE</button>
         </div>
+        <div id="pipCopilotA" style="font-size:11.5px;line-height:1.35;color:#e2e8f0;background:#1e293b;border-radius:8px;padding:6px 8px;max-height:70px;overflow-y:auto;">AI Copilot ready...</div>
       `;
       doc.getElementById('pipSnap').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
       doc.getElementById('pipPose').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
