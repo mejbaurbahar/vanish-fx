@@ -53,7 +53,7 @@
         </button>
       </div>
       <div class="action-sub">
-        <button id="captureRoomBtn" class="btn-secondary">📸 Capture Room (3s)</button>
+        <button id="captureRoomBtn" class="btn-secondary">📸 Save Empty Room (3s)</button>
         <button id="resetBgBtn" class="btn-secondary">Reset</button>
         <span class="kbd" id="hotkeyBadge" title="Active keyboard shortcut">Alt+Shift+S</span>
       </div>
@@ -89,14 +89,14 @@
         <div class="control-row-2">
           <div class="control-item">
             <div class="control-head">
-              <label for="sensitivity">Sensitivity</label>
+              <label for="sensitivity">Trigger sensitivity</label>
               <span class="val" id="sensitivityVal">6</span>
             </div>
             <input type="range" id="sensitivity" min="1" max="10" step="1" value="6" />
           </div>
           <div class="control-item">
             <div class="control-head">
-              <label for="dustDuration">Dust speed</label>
+              <label for="dustDuration">Disappear speed</label>
               <span class="val" id="dustDurationVal">2.2s</span>
             </div>
             <input type="range" id="dustDuration" min="1.0" max="4.0" step="0.2" value="2.2" />
@@ -106,14 +106,24 @@
         <div class="control-row-2">
           <div class="control-item">
             <div class="control-head">
-              <label for="poseDuration">Pose loop</label>
+              <label for="poseDuration">Pose time</label>
               <span class="val" id="poseDurationVal">3s</span>
             </div>
             <input type="range" id="poseDuration" min="3" max="10" step="1" value="3" />
           </div>
           <div class="control-item">
             <div class="control-head">
-              <label for="posePart">Pose part (You only)</label>
+              <label for="cleanRoomDuration">Empty room time</label>
+              <span class="val" id="cleanRoomDurationVal">3s</span>
+            </div>
+            <input type="range" id="cleanRoomDuration" min="2" max="10" step="1" value="3" />
+          </div>
+        </div>
+
+        <div class="control-row-2">
+          <div class="control-item">
+            <div class="control-head">
+              <label for="posePart">What to record</label>
               <select id="posePart" class="select compact">
                 <option value="full">Full Camera</option>
                 <option value="upper">Face &amp; Upper</option>

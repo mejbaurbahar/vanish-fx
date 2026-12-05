@@ -18,6 +18,7 @@
     enabled: true,
     sensitivity: 6,
     dustDuration: 2.2,
+    cleanRoomDuration: 3,
     poseDuration: 3,
     posePart: 'full',
     dustDirection: 'right',
@@ -57,6 +58,7 @@
     inCall: false,
     cleanCaptureActive: false,
     cleanCaptureProgress: 0,
+    cleanRemainingSec: 0,
     hasCleanPlate: false,
     audioLevel: 0,
     handDetected: false,
@@ -343,10 +345,10 @@
 
             <div class="hud-panel active" data-hpanel="vanish">
               <div class="field">
-                <span class="lbl">Trigger mode</span>
+                <span class="lbl">How to Vanish</span>
                 <div class="mode-grid" id="hudTriggerGrid">
                   <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
-                  <button type="button" class="mode-card" data-mode="sound">👏<span>Sound</span></button>
+                  <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
                   <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
                   <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
                 </div>
@@ -354,14 +356,14 @@
 
               <div class="row2">
                 <div class="field">
-                  <span class="lbl">Action</span>
+                  <span class="lbl">When Triggered</span>
                   <select id="hudAction">
-                    <option value="vanish">Vanish (Room)</option>
-                    <option value="loop">Pose Loop (AFK)</option>
+                    <option value="vanish">Hide Me (Empty Room)</option>
+                    <option value="loop">Loop My Pose (AFK)</option>
                   </select>
                 </div>
                 <div class="field">
-                  <span class="lbl">Shortcut</span>
+                  <span class="lbl">Keyboard Shortcut</span>
                   <select id="hudHotkey">
                     <option value="Alt+Shift+S">Alt+Shift+S</option>
                     <option value="Alt+Shift+V">Alt+Shift+V</option>
@@ -373,21 +375,21 @@
 
               <div class="row2">
                 <div class="field">
-                  <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
+                  <span class="lbl"><span>Trigger Sensitivity</span><b id="hudSensVal">6</b></span>
                   <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
                 </div>
                 <div class="field">
-                  <span class="lbl"><span>Dust Speed</span><b id="hudDurVal">2.2s</b></span>
+                  <span class="lbl"><span>Disappear Speed</span><b id="hudDurVal">2.2s</b></span>
                   <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
                 </div>
               </div>
 
               <div class="field">
-                <span class="lbl"><span>Set Pose Duration (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
+                <span class="lbl"><span>Pose Recording Time (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
                 <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
               </div>
               <div class="field">
-                <span class="lbl">Pose Part (Your Camera Only)</span>
+                <span class="lbl">What to Record (Only You)</span>
                 <select id="hudPosePart">
                   <option value="full">Full Camera</option>
                   <option value="upper">Face &amp; Upper Body</option>
@@ -396,7 +398,7 @@
               </div>
 
               <div class="field">
-                <span class="lbl">Dust direction</span>
+                <span class="lbl">Dust Blow Direction</span>
                 <div class="dirs" id="hudDirs">
                   <button type="button" class="dir active" data-dir="right">Right</button>
                   <button type="button" class="dir" data-dir="left">Left</button>
@@ -405,9 +407,14 @@
                 </div>
               </div>
 
+              <div class="field">
+                <span class="lbl"><span>Empty Room Capture Time (2s–10s)</span><b id="hudCleanDurVal">3s</b></span>
+                <input type="range" id="hudCleanDur" min="2" max="10" step="1" value="3" />
+              </div>
+
               <div class="room-box">
-                <button type="button" class="room-btn" id="hudCaptureRoom">📸 CAPTURE CLEAN ROOM (3S)</button>
-                <div class="lbl" id="hudCaptureStatus">Optional: captures 100% real empty room</div>
+                <button type="button" class="room-btn" id="hudCaptureRoom">📸 Save Empty Room (3s)</button>
+                <div class="lbl" id="hudCaptureStatus">Step out of view to save your real empty room</div>
               </div>
             </div>
 
@@ -672,6 +679,14 @@
       q('hudPoseDurVal').textContent = `${v}s`;
       savePatch({ poseDuration: v });
     });
+    q('hudCleanDur').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      q('hudCleanDurVal').textContent = `${v}s`;
+      savePatch({ cleanRoomDuration: v });
+      if (!latestState.cleanCaptureActive) {
+        q('hudCaptureRoom').textContent = `📸 Save Empty Room (${v}s)`;
+      }
+    });
     q('hudPosePart').addEventListener('change', (e) => savePatch({ posePart: e.target.value }));
 
     shadow.querySelectorAll('.dir').forEach((btn) => {
@@ -770,6 +785,11 @@
     q('hudDurVal').textContent = `${Number(currentCfg.dustDuration).toFixed(1)}s`;
     q('hudPoseDur').value = currentCfg.poseDuration || 3;
     q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
+    q('hudCleanDur').value = currentCfg.cleanRoomDuration || 3;
+    q('hudCleanDurVal').textContent = `${Number(currentCfg.cleanRoomDuration || 3)}s`;
+    if (!latestState.cleanCaptureActive) {
+      q('hudCaptureRoom').textContent = `📸 Save Empty Room (${Number(currentCfg.cleanRoomDuration || 3)}s)`;
+    }
     q('hudPosePart').value = currentCfg.posePart || 'full';
     q('hudFxMode').value = currentCfg.fxMode || 'none';
     q('hudPresenterName').value = currentCfg.presenterName || '';
@@ -818,19 +838,25 @@
 
     const roomBadge = q('hudRoomBadge');
     const capStatus = q('hudCaptureStatus');
+    const capBtn = q('hudCaptureRoom');
+    const cleanSec = Number(currentCfg.cleanRoomDuration || 3);
     if (latestState.cleanCaptureActive) {
       const pct = Math.round((latestState.cleanCaptureProgress || 0) * 100);
-      roomBadge.textContent = `Capturing ${pct}%`;
+      const rem = typeof latestState.cleanRemainingSec === 'number' ? latestState.cleanRemainingSec : cleanSec;
+      roomBadge.textContent = `Capturing ${rem}s...`;
       roomBadge.className = 'badge';
-      capStatus.textContent = `Step out of view... (${pct}%)`;
+      capBtn.textContent = `⏳ Capturing Empty Room (${rem}s)...`;
+      capStatus.textContent = `Step out of camera view... (${pct}%)`;
     } else if (latestState.hasCleanPlate) {
       roomBadge.textContent = 'Clean Room ✓';
       roomBadge.className = 'badge ok';
-      capStatus.textContent = '100% real empty room captured';
+      capBtn.textContent = `📸 Re-Save Empty Room (${cleanSec}s)`;
+      capStatus.textContent = '100% real empty room saved!';
     } else {
       roomBadge.textContent = 'Auto Room';
       roomBadge.className = 'badge';
-      capStatus.textContent = 'Optional: captures 100% real empty room';
+      capBtn.textContent = `📸 Save Empty Room (${cleanSec}s)`;
+      capStatus.textContent = 'Step out of view to save your real empty room';
     }
 
     if (latestState.state === 'recording_loop') {

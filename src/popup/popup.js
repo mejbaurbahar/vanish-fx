@@ -2,6 +2,7 @@ const DEFAULT_SETTINGS = {
   enabled: true,
   sensitivity: 6,
   dustDuration: 2.2,
+  cleanRoomDuration: 3,
   poseDuration: 3,
   posePart: 'full',
   dustDirection: 'right',
@@ -48,6 +49,8 @@ const els = {
   dustDurationVal: document.getElementById('dustDurationVal'),
   poseDuration: document.getElementById('poseDuration'),
   poseDurationVal: document.getElementById('poseDurationVal'),
+  cleanRoomDuration: document.getElementById('cleanRoomDuration'),
+  cleanRoomDurationVal: document.getElementById('cleanRoomDurationVal'),
   posePart: document.getElementById('posePart'),
   dirButtons: document.querySelectorAll('.dir-btn'),
   fxMode: document.getElementById('fxMode'),
@@ -99,6 +102,15 @@ function renderState(st) {
     els.loopBtn.classList.remove('is-looping');
     els.loopBtnLabel.textContent = 'Set Pose';
     return;
+  }
+
+  if (st.cleanCaptureActive) {
+    const rem = typeof st.cleanRemainingSec === 'number' ? st.cleanRemainingSec : Number(els.cleanRoomDuration.value || 3);
+    els.captureRoomBtn.textContent = `⏳ Capturing (${rem}s)...`;
+  } else {
+    els.captureRoomBtn.textContent = st.hasCleanPlate
+      ? `📸 Re-Save Room (${Number(els.cleanRoomDuration.value || 3)}s)`
+      : `📸 Save Empty Room (${Number(els.cleanRoomDuration.value || 3)}s)`;
   }
 
   if (st.state === 'recording_loop') {
@@ -175,6 +187,9 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.dustDurationVal.textContent = `${Number(cfg.dustDuration).toFixed(1)}s`;
   els.poseDuration.value = cfg.poseDuration || 3;
   els.poseDurationVal.textContent = `${Number(cfg.poseDuration || 3)}s`;
+  els.cleanRoomDuration.value = cfg.cleanRoomDuration || 3;
+  els.cleanRoomDurationVal.textContent = `${Number(cfg.cleanRoomDuration || 3)}s`;
+  els.captureRoomBtn.textContent = `📸 Save Empty Room (${Number(cfg.cleanRoomDuration || 3)}s)`;
   els.posePart.value = cfg.posePart || 'full';
   els.fxMode.value = cfg.fxMode || 'none';
   els.presenterName.value = cfg.presenterName || '';
@@ -237,6 +252,12 @@ els.poseDuration.addEventListener('input', () => {
   const v = Number(els.poseDuration.value);
   els.poseDurationVal.textContent = `${v}s`;
   saveSetting({ poseDuration: v });
+});
+els.cleanRoomDuration.addEventListener('input', () => {
+  const v = Number(els.cleanRoomDuration.value);
+  els.cleanRoomDurationVal.textContent = `${v}s`;
+  els.captureRoomBtn.textContent = `📸 Save Empty Room (${v}s)`;
+  saveSetting({ cleanRoomDuration: v });
 });
 els.posePart.addEventListener('change', () => saveSetting({ posePart: els.posePart.value }));
 

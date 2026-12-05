@@ -219,6 +219,11 @@
       this.flowDy = 0;
     }
 
+    setCleanDurationSeconds(sec) {
+      const s = Math.max(2, Math.min(10, Number(sec) || 3));
+      this.cleanTargetFrames = Math.round(s * 6);
+    }
+
     startCleanRoomCapture() {
       this.cleanFrames = [];
       this.cleanCaptureActive = true;
@@ -858,25 +863,34 @@
             const hg = out[lp + 1] * (1 - t) + out[rp + 1] * t;
             const hb = out[lp + 2] * (1 - t) + out[rp + 2] * t;
 
-            // Smooth vertical/horizontal continuation (no repeating sawtooth texture)
+            // Directional structure-adaptive blend: avoid dragging dark curtains onto light walls
+            const diffH = Math.abs(out[lp] - out[rp]) + Math.abs(out[lp + 1] - out[rp + 1]) + Math.abs(out[lp + 2] - out[rp + 2]);
+            const topY = Math.max(0, startX > 0 ? y : y);
+            const diffV = hasVert[fi]
+              ? Math.abs(vertRGBA[p] - hr) + Math.abs(vertRGBA[p + 1] - hg) + Math.abs(vertRGBA[p + 2] - hb)
+              : 999;
+            const grain = (((kx * 73856093) ^ (y * 19349663)) & 7) - 3;
+
             if (hasVert[fi] && hasLeft && hasRight) {
-              const wV = 0.5;
-              const wH = 0.5;
-              out[p] = vertRGBA[p] * wV + hr * wH;
-              out[p + 1] = vertRGBA[p + 1] * wV + hg * wH;
-              out[p + 2] = vertRGBA[p + 2] * wV + hb * wH;
+              let wV = 0.5;
+              let wH = 0.5;
+              if (diffH < diffV * 0.65) { wH = 0.85; wV = 0.15; }
+              else if (diffV < diffH * 0.65) { wV = 0.85; wH = 0.15; }
+              out[p] = Math.max(0, Math.min(255, vertRGBA[p] * wV + hr * wH + grain));
+              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] * wV + hg * wH + grain));
+              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] * wV + hb * wH + grain));
             } else if (hasVert[fi] && (hasLeft || hasRight)) {
-              out[p] = vertRGBA[p] * 0.85 + hr * 0.15;
-              out[p + 1] = vertRGBA[p + 1] * 0.85 + hg * 0.15;
-              out[p + 2] = vertRGBA[p + 2] * 0.85 + hb * 0.15;
+              out[p] = Math.max(0, Math.min(255, vertRGBA[p] * 0.85 + hr * 0.15 + grain));
+              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] * 0.85 + hg * 0.15 + grain));
+              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] * 0.85 + hb * 0.15 + grain));
             } else if (hasVert[fi]) {
-              out[p] = vertRGBA[p];
-              out[p + 1] = vertRGBA[p + 1];
-              out[p + 2] = vertRGBA[p + 2];
+              out[p] = Math.max(0, Math.min(255, vertRGBA[p] + grain));
+              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] + grain));
+              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] + grain));
             } else {
-              out[p] = hr;
-              out[p + 1] = hg;
-              out[p + 2] = hb;
+              out[p] = Math.max(0, Math.min(255, hr + grain));
+              out[p + 1] = Math.max(0, Math.min(255, hg + grain));
+              out[p + 2] = Math.max(0, Math.min(255, hb + grain));
             }
             out[p + 3] = 255;
           }

@@ -10,6 +10,7 @@
           sensitivity: 6,
           dustDuration: 2.2,
           poseDuration: 3,
+          cleanRoomDuration: 3,
           posePart: 'full', // 'full' | 'upper' | 'person'
           dustDirection: 'right',
           autoMute: true,
@@ -60,6 +61,9 @@
       }
       if (this.presenceLoop && typeof this.settings.posePart === 'string') {
         this.presenceLoop.setPosePart(this.settings.posePart);
+      }
+      if (this.bgModel && typeof this.settings.cleanRoomDuration !== 'undefined') {
+        this.bgModel.setCleanDurationSeconds(this.settings.cleanRoomDuration);
       }
 
       this.outputStream = new MediaStream();
@@ -168,6 +172,9 @@
       if (this.presenceLoop && typeof this.settings.posePart === 'string') {
         this.presenceLoop.setPosePart(this.settings.posePart);
       }
+      if (this.bgModel && typeof this.settings.cleanRoomDuration !== 'undefined') {
+        this.bgModel.setCleanDurationSeconds(this.settings.cleanRoomDuration);
+      }
       if (!this.settings.enabled && this.state !== 'normal') {
         this._clearLoopFrames();
         this.state = 'normal';
@@ -183,6 +190,8 @@
     }
 
     captureCleanRoom() {
+      this.bgModel.setCleanDurationSeconds(this.settings.cleanRoomDuration || 3);
+      this.cleanCaptureStart = performance.now();
       this.bgModel.startCleanRoomCapture();
       this._emitState();
     }
@@ -310,6 +319,9 @@
           posePart: this.settings.posePart || 'full',
           cleanCaptureActive: this.bgModel.cleanCaptureActive,
           cleanCaptureProgress: this.bgModel.getCleanCaptureProgress(),
+          cleanRemainingSec: this.bgModel.cleanCaptureActive
+            ? Math.max(0, Math.ceil(((Number(this.settings.cleanRoomDuration) || 3) * 1000 - Math.max(0, performance.now() - (this.cleanCaptureStart || performance.now()))) / 1000))
+            : 0,
           hasCleanPlate: this.bgModel.hasCleanPlate,
           audioLevel: this.detector ? this.detector.lastAudioLevel : 0,
           handDetected: Array.isArray(this.bgModel.latestHands) && this.bgModel.latestHands.length > 0,
