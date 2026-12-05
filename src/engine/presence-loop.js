@@ -12,6 +12,7 @@
       this.maxFrames = maxFrames; // up to 12s @ 10 FPS
       this.captureIntervalMs = captureIntervalMs;
       this.targetFrames = Math.max(20, Math.min(100, Math.round(durationSeconds * 10)));
+      this.posePart = 'full'; // 'full' | 'upper' | 'person'
       this.lastCaptureAt = 0;
       this.capturing = false;
 
@@ -83,6 +84,19 @@
     setDurationSeconds(sec) {
       const s = Math.max(3, Math.min(10, Number(sec) || 3));
       this.targetFrames = Math.round(s * 10);
+    }
+
+    setPosePart(part) {
+      this.posePart = part === 'upper' || part === 'person' ? part : 'full';
+    }
+
+    resetRing() {
+      this.stopPlayback();
+      while (this.ring.length > 0) {
+        const item = this.ring.shift();
+        try { item.bitmap.close(); } catch (_) {}
+      }
+      this.lastCaptureAt = 0;
     }
 
     getBufferProgress() {
@@ -184,8 +198,17 @@
       const dx = (width - dw) * 0.5;
       const dy = (height - dh) * 0.5;
 
+      // Crop region if user selected 'upper' (Face & Upper Body)
+      const bw = bmp.width || width;
+      const bh = bmp.height || height;
+      const isUpper = this.posePart === 'upper';
+      const sx = isUpper ? bw * 0.16 : 0;
+      const sy = isUpper ? bh * 0.02 : 0;
+      const sw = isUpper ? bw * 0.68 : bw;
+      const sh = isUpper ? bh * 0.68 : bh;
+
       ctx.save();
-      ctx.drawImage(bmp, dx, dy, dw, dh);
+      ctx.drawImage(bmp, sx, sy, sw, sh, dx, dy, dw, dh);
 
       // Smooth crossfade at segment transition boundaries
       if (idx < this.fadeFrames && this.segments.length > 1) {
@@ -193,7 +216,7 @@
         const prevBmp = prevSeg[prevSeg.length - 1];
         const alpha = 1 - idx / this.fadeFrames;
         ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.drawImage(prevBmp, dx, dy, dw, dh);
+        ctx.drawImage(prevBmp, sx, sy, sw, sh, dx, dy, dw, dh);
       }
       ctx.restore();
     }

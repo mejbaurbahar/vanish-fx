@@ -10,6 +10,7 @@
           sensitivity: 6,
           dustDuration: 2.2,
           poseDuration: 3,
+          posePart: 'full', // 'full' | 'upper' | 'person'
           dustDirection: 'right',
           autoMute: true,
           audioConfirm: true,
@@ -56,6 +57,9 @@
       });
       if (this.presenceLoop && typeof this.settings.poseDuration === 'number') {
         this.presenceLoop.setDurationSeconds(this.settings.poseDuration);
+      }
+      if (this.presenceLoop && typeof this.settings.posePart === 'string') {
+        this.presenceLoop.setPosePart(this.settings.posePart);
       }
 
       this.outputStream = new MediaStream();
@@ -161,6 +165,9 @@
       if (this.presenceLoop && typeof this.settings.poseDuration === 'number') {
         this.presenceLoop.setDurationSeconds(this.settings.poseDuration);
       }
+      if (this.presenceLoop && typeof this.settings.posePart === 'string') {
+        this.presenceLoop.setPosePart(this.settings.posePart);
+      }
       if (!this.settings.enabled && this.state !== 'normal') {
         this._clearLoopFrames();
         this.state = 'normal';
@@ -211,15 +218,11 @@
       }
 
       this.bgModel.hasInpaint = false;
-      if (this.presenceLoop.hasEnoughHistory() && this.presenceLoop.startPlayback(now)) {
-        this.state = 'looping';
-        this.detector.lockFor(1500, now);
-        if (this.settings.autoMute) {
-          this._setMicMuted(true);
-        }
-      } else {
-        this.state = 'recording_loop';
-      }
+      this.presenceLoop.setDurationSeconds(this.settings.poseDuration || 3);
+      this.presenceLoop.setPosePart(this.settings.posePart || 'full');
+      this.presenceLoop.resetRing();
+      this.poseRecordStart = now;
+      this.state = 'recording_loop';
       this._emitState();
     }
 
@@ -283,12 +286,17 @@
     }
 
     _emitState() {
+      const durSec = Math.max(3, Math.min(10, Number(this.settings.poseDuration) || 3));
       const loopProgress =
         this.state === 'recording_loop'
           ? this.presenceLoop.getBufferProgress()
           : this.state === 'looping'
             ? 1
             : 0;
+      const poseRemainingSec =
+        this.state === 'recording_loop'
+          ? Math.max(0, Math.ceil((durSec * 1000 - Math.max(0, performance.now() - (this.poseRecordStart || performance.now()))) / 1000))
+          : 0;
 
       window.postMessage(
         {
@@ -298,6 +306,8 @@
           vanished: this.state === 'vanished' || this.state === 'vanishing',
           looping: this.state === 'looping' || this.state === 'recording_loop',
           loopProgress,
+          poseRemainingSec,
+          posePart: this.settings.posePart || 'full',
           cleanCaptureActive: this.bgModel.cleanCaptureActive,
           cleanCaptureProgress: this.bgModel.getCleanCaptureProgress(),
           hasCleanPlate: this.bgModel.hasCleanPlate,
@@ -365,11 +375,16 @@
           } else if (this.state === 'recording_loop') {
             if (this.studioFx) {
               const audioLvl = this.detector ? this.detector.lastAudioLevel : 0;
-              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, this.settings, audioLvl, now);
+              const recSettings =
+                this.settings.posePart === 'person' && this.settings.fxMode === 'none'
+                  ? { ...this.settings, fxMode: 'privacyBlur' }
+                  : this.settings;
+              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, recSettings, audioLvl, now);
             } else {
               this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
             }
-            this.presenceLoop.pushLiveFrame(this.video, now);
+            // Record strictly from this.video (user's own getUserMedia camera, never other participants)
+            this.presenceLoop.pushLiveFrame(this.canvas, now);
             if (this.presenceLoop.hasEnoughHistory() && this.presenceLoop.startPlayback(now)) {
               this.state = 'looping';
               if (this.settings.autoMute) {
@@ -414,7 +429,8 @@
           }
         }
 
-        if (now - lastEmit > 500) {
+        const emitInterval = this.state === 'recording_loop' ? 250 : 500;
+        if (now - lastEmit > emitInterval) {
           lastEmit = now;
           this._emitState();
         }

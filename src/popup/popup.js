@@ -3,6 +3,7 @@ const DEFAULT_SETTINGS = {
   sensitivity: 6,
   dustDuration: 2.2,
   poseDuration: 3,
+  posePart: 'full',
   dustDirection: 'right',
   autoMute: true,
   audioConfirm: true,
@@ -47,6 +48,7 @@ const els = {
   dustDurationVal: document.getElementById('dustDurationVal'),
   poseDuration: document.getElementById('poseDuration'),
   poseDurationVal: document.getElementById('poseDurationVal'),
+  posePart: document.getElementById('posePart'),
   dirButtons: document.querySelectorAll('.dir-btn'),
   fxMode: document.getElementById('fxMode'),
   presenterName: document.getElementById('presenterName'),
@@ -102,11 +104,12 @@ function renderState(st) {
   if (st.state === 'recording_loop') {
     els.statusDot.className = 'dot looping';
     const pct = Math.round((st.loopProgress || 0) * 100);
-    els.statusText.textContent = `Hold pose · Capturing loop (${pct}%)`;
+    const rem = typeof st.poseRemainingSec === 'number' ? st.poseRemainingSec : Number(els.poseDuration.value || 3);
+    els.statusText.textContent = `Hold pose · ${rem}s left (${pct}%)`;
     els.learnWrap.classList.add('visible');
     els.learnBar.style.width = `${pct}%`;
     els.loopBtn.classList.add('is-looping');
-    els.loopBtnLabel.textContent = 'Cancel';
+    els.loopBtnLabel.textContent = `Rec ${rem}s`;
   } else if (st.looping || st.state === 'looping') {
     els.statusDot.className = 'dot looping';
     els.statusText.textContent = 'Pose Loop Active · You can step away';
@@ -172,6 +175,7 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.dustDurationVal.textContent = `${Number(cfg.dustDuration).toFixed(1)}s`;
   els.poseDuration.value = cfg.poseDuration || 3;
   els.poseDurationVal.textContent = `${Number(cfg.poseDuration || 3)}s`;
+  els.posePart.value = cfg.posePart || 'full';
   els.fxMode.value = cfg.fxMode || 'none';
   els.presenterName.value = cfg.presenterName || '';
   els.autoFrameToggle.checked = Boolean(cfg.autoFrame);
@@ -234,6 +238,7 @@ els.poseDuration.addEventListener('input', () => {
   els.poseDurationVal.textContent = `${v}s`;
   saveSetting({ poseDuration: v });
 });
+els.posePart.addEventListener('change', () => saveSetting({ posePart: els.posePart.value }));
 
 els.dirButtons.forEach((btn) => {
   btn.addEventListener('click', () => {

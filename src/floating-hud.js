@@ -19,6 +19,7 @@
     sensitivity: 6,
     dustDuration: 2.2,
     poseDuration: 3,
+    posePart: 'full',
     dustDirection: 'right',
     autoMute: true,
     audioConfirm: true,
@@ -385,6 +386,14 @@
                 <span class="lbl"><span>Set Pose Duration (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
                 <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
               </div>
+              <div class="field">
+                <span class="lbl">Pose Part (Your Camera Only)</span>
+                <select id="hudPosePart">
+                  <option value="full">Full Camera</option>
+                  <option value="upper">Face &amp; Upper Body</option>
+                  <option value="person">Person Only (Blur BG)</option>
+                </select>
+              </div>
 
               <div class="field">
                 <span class="lbl">Dust direction</span>
@@ -663,6 +672,7 @@
       q('hudPoseDurVal').textContent = `${v}s`;
       savePatch({ poseDuration: v });
     });
+    q('hudPosePart').addEventListener('change', (e) => savePatch({ posePart: e.target.value }));
 
     shadow.querySelectorAll('.dir').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -760,6 +770,7 @@
     q('hudDurVal').textContent = `${Number(currentCfg.dustDuration).toFixed(1)}s`;
     q('hudPoseDur').value = currentCfg.poseDuration || 3;
     q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
+    q('hudPosePart').value = currentCfg.posePart || 'full';
     q('hudFxMode').value = currentCfg.fxMode || 'none';
     q('hudPresenterName').value = currentCfg.presenterName || '';
     q('hudAutoFrame').checked = Boolean(currentCfg.autoFrame);
@@ -822,7 +833,15 @@
       capStatus.textContent = 'Optional: captures 100% real empty room';
     }
 
-    if (latestState.looping || latestState.state === 'looping') {
+    if (latestState.state === 'recording_loop') {
+      const rem = typeof latestState.poseRemainingSec === 'number' ? latestState.poseRemainingSec : Number(currentCfg.poseDuration || 3);
+      dot.className = 'dot looping';
+      st.textContent = `Rec ${rem}s...`;
+      poseBtn.classList.add('looping');
+      poseBtn.querySelector('span').textContent = `REC ${rem}s`;
+      snapBtn.classList.remove('vanished');
+      snapBtn.querySelector('span').textContent = 'SNAP';
+    } else if (latestState.looping || latestState.state === 'looping') {
       dot.className = 'dot looping';
       st.textContent = 'In Loop';
       poseBtn.classList.add('looping');
@@ -938,7 +957,15 @@
     const pSnap = doc.getElementById('pipSnap');
     const pPose = doc.getElementById('pipPose');
     if (!pSt || !pSnap || !pPose) return;
-    if (latestState.looping || latestState.state === 'looping') {
+    if (latestState.state === 'recording_loop') {
+      const rem = typeof latestState.poseRemainingSec === 'number' ? latestState.poseRemainingSec : Number(currentCfg.poseDuration || 3);
+      dot.className = 'dot looping';
+      st.textContent = `Rec ${rem}s...`;
+      poseBtn.classList.add('looping');
+      poseBtn.querySelector('span').textContent = `REC ${rem}s`;
+      snapBtn.classList.remove('vanished');
+      snapBtn.querySelector('span').textContent = 'SNAP';
+    } else if (latestState.looping || latestState.state === 'looping') {
       pSt.textContent = 'In Pose Loop';
       pSnap.textContent = '🫰 SNAP';
       pPose.textContent = '∞ STOP';
