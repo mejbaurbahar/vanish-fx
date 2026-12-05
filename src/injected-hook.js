@@ -18,6 +18,9 @@
     triggerMode: 'snap',
     vanishAction: 'vanish',
     hotkey: 'Alt+Shift+S',
+    fxMode: 'none',
+    arOrb: false,
+    voiceAura: false,
   };
 
   function broadcastState() {
@@ -149,6 +152,38 @@
         console.warn('[Snap Vanish] Pipeline fallback to raw stream:', err);
         return stream;
       }
+    };
+  }
+
+  // Hook getDisplayMedia so the floating HUD hides automatically during screen sharing
+  if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+    const origGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+    let activeDisplayStreams = 0;
+    const emitShareState = (active) => {
+      window.postMessage(
+        { source: 'SNAP_VANISH_MAIN', type: 'SCREEN_SHARE_STATE', active: Boolean(active) },
+        '*'
+      );
+    };
+
+    navigator.mediaDevices.getDisplayMedia = async function (constraints) {
+      const stream = await origGetDisplayMedia(constraints);
+      const tracks = stream.getVideoTracks();
+      if (tracks.length > 0) {
+        activeDisplayStreams++;
+        emitShareState(true);
+        let closed = false;
+        const onStop = () => {
+          if (closed) return;
+          if (tracks.every((t) => t.readyState === 'ended')) {
+            closed = true;
+            activeDisplayStreams = Math.max(0, activeDisplayStreams - 1);
+            if (activeDisplayStreams === 0) emitShareState(false);
+          }
+        };
+        tracks.forEach((t) => t.addEventListener('ended', onStop, { once: true }));
+      }
+      return stream;
     };
   }
 })();

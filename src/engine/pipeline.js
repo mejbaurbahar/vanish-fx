@@ -16,6 +16,9 @@
           triggerMode: 'snap',   // 'snap' | 'sound' | 'wave' | 'manual'
           vanishAction: 'vanish', // 'vanish' | 'loop'
           hotkey: 'Alt+Shift+S',
+          fxMode: 'none',        // 'none' | 'hologram' | 'cinema' | 'cyberpunk' | 'echo'
+          arOrb: false,
+          voiceAura: false,
         },
         settings || {}
       );
@@ -34,6 +37,7 @@
 
       this.bgModel = new NS.BackgroundModel(160, 120);
       this.dust = new NS.DustEffect();
+      this.studioFx = NS.StudioFX ? new NS.StudioFX() : null;
       this.detector = new NS.SnapDetector(() => {
         if (!this.settings.enabled) return;
         if (this.settings.vanishAction === 'loop') {
@@ -233,8 +237,10 @@
           for (let i = 0; i < dustAlpha.length; i++) {
             dustAlpha[i] = Math.max(this.lastFrame.softAlpha[i], this.bgModel.removeMask[i] / 255);
           }
+          const dustSource =
+            this.settings.fxMode && this.settings.fxMode !== 'none' ? this.canvas : this.video;
           this.dust.prepare(
-            this.video,
+            dustSource,
             this.width,
             this.height,
             this.lastFrame.procData,
@@ -340,13 +346,23 @@
 
           const durationMs = Math.max(500, (this.settings.dustDuration || 2.2) * 1000);
 
-          if (!this.settings.enabled || this.state === 'normal') {
+          if (!this.settings.enabled) {
             this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
-            if (this.settings.enabled) {
-              this.presenceLoop.pushLiveFrame(this.video, now);
+          } else if (this.state === 'normal') {
+            if (this.studioFx) {
+              const audioLvl = this.detector ? this.detector.lastAudioLevel : 0;
+              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, this.settings, audioLvl, now);
+            } else {
+              this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
             }
+            this.presenceLoop.pushLiveFrame(this.video, now);
           } else if (this.state === 'recording_loop') {
-            this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
+            if (this.studioFx) {
+              const audioLvl = this.detector ? this.detector.lastAudioLevel : 0;
+              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, this.settings, audioLvl, now);
+            } else {
+              this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
+            }
             this.presenceLoop.pushLiveFrame(this.video, now);
             if (this.presenceLoop.hasEnoughHistory() && this.presenceLoop.startPlayback(now)) {
               this.state = 'looping';

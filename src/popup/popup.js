@@ -9,6 +9,9 @@ const DEFAULT_SETTINGS = {
   triggerMode: 'snap',
   vanishAction: 'vanish',
   hotkey: 'Alt+Shift+S',
+  fxMode: 'none',
+  arOrb: false,
+  voiceAura: false,
 };
 
 const els = {
@@ -34,6 +37,9 @@ const els = {
   poseDuration: document.getElementById('poseDuration'),
   poseDurationVal: document.getElementById('poseDurationVal'),
   dirButtons: document.querySelectorAll('.dir-btn'),
+  fxMode: document.getElementById('fxMode'),
+  arOrbToggle: document.getElementById('arOrbToggle'),
+  voiceAuraToggle: document.getElementById('voiceAuraToggle'),
   autoMuteToggle: document.getElementById('autoMuteToggle'),
   audioConfirmToggle: document.getElementById('audioConfirmToggle'),
 };
@@ -118,6 +124,9 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.dustDurationVal.textContent = `${Number(cfg.dustDuration).toFixed(1)}s`;
   els.poseDuration.value = cfg.poseDuration || 3;
   els.poseDurationVal.textContent = `${Number(cfg.poseDuration || 3)}s`;
+  els.fxMode.value = cfg.fxMode || 'none';
+  els.arOrbToggle.checked = Boolean(cfg.arOrb);
+  els.voiceAuraToggle.checked = Boolean(cfg.voiceAura);
   els.autoMuteToggle.checked = Boolean(cfg.autoMute);
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
 
@@ -173,5 +182,8 @@ els.dirButtons.forEach((btn) => {
   });
 });
 
+els.fxMode.addEventListener('change', () => saveSetting({ fxMode: els.fxMode.value }));
+els.arOrbToggle.addEventListener('change', () => saveSetting({ arOrb: els.arOrbToggle.checked }));
+els.voiceAuraToggle.addEventListener('change', () => saveSetting({ voiceAura: els.voiceAuraToggle.checked }));
 els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.autoMuteToggle.checked }));
 els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfirm: els.audioConfirmToggle.checked }));

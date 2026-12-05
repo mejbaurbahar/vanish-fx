@@ -56,10 +56,15 @@ function extractHands(handResult) {
     const midTip = lm[12];
     const palmSize = Math.max(0.03, Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y));
     const pinchDist = Math.hypot(thumbTip.x - midTip.x, thumbTip.y - midTip.y) / palmSize;
+    const indexTip = lm[8];
+    const indexSpread = Math.hypot(indexTip.x - wrist.x, indexTip.y - wrist.y) / palmSize;
     hands.push({
       pinchDist,
       palmX: (wrist.x + midMcp.x) * 0.5,
       palmY: (wrist.y + midMcp.y) * 0.5,
+      indexX: indexTip.x,
+      indexY: indexTip.y,
+      isOpen: indexSpread > 1.45 && pinchDist > 0.7,
     });
   }
   return hands;

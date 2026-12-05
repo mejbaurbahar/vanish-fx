@@ -25,11 +25,15 @@
     triggerMode: 'snap',
     vanishAction: 'vanish',
     hotkey: 'Alt+Shift+S',
+    fxMode: 'none',
+    arOrb: false,
+    voiceAura: false,
   };
 
   let hostEl = null;
   let shadow = null;
   let isMounted = false;
+  let isScreenSharing = false;
   let currentCfg = Object.assign({}, DEFAULT_SETTINGS);
   let latestState = {
     state: 'idle',
@@ -306,6 +310,19 @@
               <div class="lbl" id="hudCaptureStatus">Optional: captures 100% real empty room</div>
             </div>
 
+            <div class="field">
+              <span class="lbl">AI Studio FX</span>
+              <select id="hudFxMode">
+                <option value="none">Normal Camera</option>
+                <option value="hologram">Hologram Mode</option>
+                <option value="cinema">Cinema Studio Light</option>
+                <option value="cyberpunk">Cyberpunk Neon</option>
+                <option value="echo">Motion Echo Trails</option>
+              </select>
+            </div>
+
+            <label class="trow"><span>Hand Energy Orb (AR)</span><input type="checkbox" id="hudArOrb" /></label>
+            <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
             <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
             <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
           </div>
@@ -345,6 +362,9 @@
     q('hudEnabled').addEventListener('change', (e) => savePatch({ enabled: e.target.checked }));
     q('hudAction').addEventListener('change', (e) => savePatch({ vanishAction: e.target.value }));
     q('hudHotkey').addEventListener('change', (e) => savePatch({ hotkey: e.target.value }));
+    q('hudFxMode').addEventListener('change', (e) => savePatch({ fxMode: e.target.value }));
+    q('hudArOrb').addEventListener('change', (e) => savePatch({ arOrb: e.target.checked }));
+    q('hudVoiceAura').addEventListener('change', (e) => savePatch({ voiceAura: e.target.checked }));
     q('hudAutoMute').addEventListener('change', (e) => savePatch({ autoMute: e.target.checked }));
     q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
 
@@ -416,6 +436,9 @@
     q('hudDurVal').textContent = `${Number(currentCfg.dustDuration).toFixed(1)}s`;
     q('hudPoseDur').value = currentCfg.poseDuration || 3;
     q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
+    q('hudFxMode').value = currentCfg.fxMode || 'none';
+    q('hudArOrb').checked = Boolean(currentCfg.arOrb);
+    q('hudVoiceAura').checked = Boolean(currentCfg.voiceAura);
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
 
@@ -491,14 +514,32 @@
     hydrateUI();
   });
 
+  function updateHudVisibility() {
+    if (!hostEl) return;
+    const domPresenting = Boolean(
+      document.querySelector(
+        'button[aria-label*="Stop presenting" i], button[aria-label*="Stop sharing" i]'
+      )
+    );
+    hostEl.style.display = isScreenSharing || domPresenting ? 'none' : '';
+  }
+
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || event.data.source !== 'SNAP_VANISH_MAIN') return;
     if (event.data.type === 'STATE_UPDATE') {
       latestState = event.data;
       if (latestState.inCall && !isMounted) mountHud();
       renderState();
+      updateHudVisibility();
+    } else if (event.data.type === 'SCREEN_SHARE_STATE') {
+      isScreenSharing = Boolean(event.data.active);
+      updateHudVisibility();
     }
   });
+
+  if (isMeetingSite()) {
+    setInterval(updateHudVisibility, 1500);
+  }
 
   if (isMeetingSite()) {
     if (document.readyState === 'loading') {

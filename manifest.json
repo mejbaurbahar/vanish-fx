@@ -66,6 +66,7 @@
       "js": [
         "src/engine/background-model.js",
         "src/engine/dust-effect.js",
+        "src/engine/studio-fx.js",
         "src/engine/snap-detector.js",
         "src/engine/presence-loop.js",
         "src/engine/pipeline.js",
