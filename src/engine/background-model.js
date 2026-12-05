@@ -885,7 +885,7 @@
 
       bgCtx.putImageData(outImg, 0, 0);
 
-      // Softly feather & smooth ONLY the inpainted hole region so zero blocky edges or streaks remain
+      // Softly feather & smooth across the hole boundary so zero cutout edge or effect remains
       try {
         const maskC = document.createElement('canvas');
         maskC.width = fullW;
@@ -902,16 +902,24 @@
         }
         mCtx.putImageData(mImg, 0, 0);
 
+        const softMask = document.createElement('canvas');
+        softMask.width = fullW;
+        softMask.height = fullH;
+        const smCtx = softMask.getContext('2d');
+        smCtx.filter = 'blur(20px)';
+        smCtx.drawImage(maskC, 0, 0, fullW, fullH);
+        // Boost alpha slightly so the feathered transition covers the entire boundary seam
+        smCtx.drawImage(softMask, 0, 0, fullW, fullH);
+
         const blurC = document.createElement('canvas');
         blurC.width = fullW;
         blurC.height = fullH;
         const bCtx = blurC.getContext('2d');
-        bCtx.filter = 'blur(32px)';
+        bCtx.filter = 'blur(28px)';
         bCtx.drawImage(this.bgCanvas, 0, 0, fullW, fullH);
         bCtx.filter = 'none';
         bCtx.globalCompositeOperation = 'destination-in';
-        bCtx.filter = 'blur(18px)';
-        bCtx.drawImage(maskC, 0, 0, fullW, fullH);
+        bCtx.drawImage(softMask, 0, 0, fullW, fullH);
 
         bgCtx.drawImage(blurC, 0, 0, fullW, fullH);
       } catch (_) {}
