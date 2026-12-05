@@ -164,7 +164,7 @@
         .btn-icon:hover { background: #d9ff4e; }
         .drawer {
           display: none; margin-bottom: 10px; width: min(326px, calc(100vw - 24px));
-          max-width: calc(100vw - 24px); box-sizing: border-box;
+          max-width: calc(100vw - 24px); max-height: calc(100vh - 76px); box-sizing: border-box;
           background: #eef0ff;
           border: 1.5px solid #0b0b12;
           border-radius: 18px; overflow: hidden;
@@ -186,7 +186,7 @@
           0% { transform: translateX(0); }
           100% { transform: translateX(-50%); }
         }
-        .d-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+        .d-body { padding: 12px; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; max-height: calc(100vh - 104px); }
         .d-head { display: flex; justify-content: space-between; align-items: center; }
         .d-title { font-family: "Smooch Sans", sans-serif; font-weight: 900; font-size: 22px; line-height: 0.9; display: flex; align-items: center; gap: 7px; }
         .badge {
@@ -248,6 +248,8 @@
           display: none;
           width: min(340px, calc(100vw - 24px));
           max-width: calc(100vw - 24px);
+          max-height: calc(100vh - 76px);
+          overflow-y: auto;
           box-sizing: border-box;
           background: rgba(11, 15, 28, 0.96);
           color: #f8fafc;
@@ -519,12 +521,16 @@
     q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
     q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
-    q('hudGearBtn').addEventListener('click', () => q('drawer').classList.toggle('open'));
+    q('hudGearBtn').addEventListener('click', () => {
+      q('drawer').classList.toggle('open');
+      keepHostInViewport();
+    });
     shadow.querySelectorAll('.hud-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.htab;
         shadow.querySelectorAll('.hud-tab').forEach((b) => b.classList.toggle('active', b === btn));
         shadow.querySelectorAll('.hud-panel').forEach((p) => p.classList.toggle('active', p.dataset.hpanel === t));
+        keepHostInViewport();
       });
     });
     q('hudMinBtn').addEventListener('click', () => {
@@ -544,8 +550,14 @@
     q('hudAutoMute').addEventListener('change', (e) => savePatch({ autoMute: e.target.checked }));
     q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
 
-    q('hudCopilotBtn').addEventListener('click', () => q('copilotCard').classList.toggle('open'));
-    q('copilotClose').addEventListener('click', () => q('copilotCard').classList.remove('open'));
+    q('hudCopilotBtn').addEventListener('click', () => {
+      q('copilotCard').classList.toggle('open');
+      keepHostInViewport();
+    });
+    q('copilotClose').addEventListener('click', () => {
+      q('copilotCard').classList.remove('open');
+      keepHostInViewport();
+    });
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotSuggestBtn').addEventListener('click', () => {
       const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
@@ -713,12 +725,26 @@
       el.addEventListener('pointerup', endDrag);
       el.addEventListener('pointercancel', endDrag);
     }
-    window.addEventListener('resize', () => {
-      if (!hostEl || hostEl.style.bottom !== 'auto') return;
+    window.addEventListener('resize', keepHostInViewport);
+  }
+
+  function keepHostInViewport() {
+    if (!hostEl) return;
+    requestAnimationFrame(() => {
+      if (!hostEl) return;
       const rect = hostEl.getBoundingClientRect();
-      const pos = clampHostPos(rect.left, rect.top);
-      hostEl.style.left = `${pos.x}px`;
-      hostEl.style.top = `${pos.y}px`;
+      if (rect.width === 0 || rect.height === 0) return;
+      const outX = rect.left < 8 || rect.right > window.innerWidth - 8;
+      const outY = rect.top < 8 || rect.bottom > window.innerHeight - 8;
+      if (!outX && !outY) return;
+      const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+      const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+      const nx = Math.max(8, Math.min(maxX, rect.left));
+      const ny = Math.max(8, Math.min(maxY, rect.top));
+      hostEl.style.bottom = 'auto';
+      hostEl.style.right = 'auto';
+      hostEl.style.left = `${nx}px`;
+      hostEl.style.top = `${ny}px`;
     });
   }
 
@@ -862,6 +888,7 @@
     const card = shadow.getElementById('copilotCard');
     lastCopilotQuestion = question;
     card.classList.add('open');
+    keepHostInViewport();
     if (swBtn) swBtn.style.display = 'none';
     qEl.textContent =
       msgType === 'ASK_SCREEN'
