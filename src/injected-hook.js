@@ -150,12 +150,34 @@
         for (const p of activePipelines) {
           if (p.destroyed) activePipelines.delete(p);
         }
+
+        // Preserve real camera track metadata so WebRTC/meeting apps cannot fingerprint canvas.captureStream
+        const rawTrack = stream.getVideoTracks()[0];
+        const outTrack = pipeline.outputStream.getVideoTracks()[0];
+        if (rawTrack && outTrack) {
+          try {
+            Object.defineProperty(outTrack, 'label', { get: () => rawTrack.label, configurable: true });
+            const origGetSettings = outTrack.getSettings.bind(outTrack);
+            outTrack.getSettings = () => ({ ...rawTrack.getSettings(), ...origGetSettings() });
+            if (typeof rawTrack.getCapabilities === 'function') {
+              outTrack.getCapabilities = () => rawTrack.getCapabilities();
+            }
+            if (typeof rawTrack.getConstraints === 'function') {
+              outTrack.getConstraints = () => rawTrack.getConstraints();
+            }
+          } catch (_) {}
+        }
+
         return pipeline.outputStream;
-      } catch (err) {
-        console.warn('[Snap Vanish] Pipeline fallback to raw stream:', err);
+      } catch (_) {
         return stream;
       }
     };
+    try {
+      Object.defineProperty(navigator.mediaDevices.getUserMedia, 'toString', {
+        value: () => 'function getUserMedia() { [native code] }',
+      });
+    } catch (_) {}
   }
 
   // Hook getDisplayMedia so the floating HUD hides automatically during screen sharing

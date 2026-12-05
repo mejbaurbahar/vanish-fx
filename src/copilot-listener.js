@@ -110,7 +110,7 @@
         const nodes = document.querySelectorAll(sel);
         if (nodes.length > 0) {
           const last = nodes[nodes.length - 1];
-          if (last && !last.closest('#snap-vanish-floating-hud')) {
+          if (last) {
             const txt = (last.textContent || '').trim();
             if (txt) return txt;
           }

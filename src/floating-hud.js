@@ -91,7 +91,7 @@
     const iconUrl = chrome.runtime.getURL('icons/icon48.png');
 
     hostEl = document.createElement('div');
-    hostEl.id = 'snap-vanish-floating-hud';
+    hostEl.id = `_m_${Math.random().toString(36).slice(2, 9)}`;
     hostEl.style.cssText = 'position:fixed;bottom:84px;left:20px;z-index:2147483647;';
     hostEl.addEventListener('contextmenu', (e) => e.preventDefault());
     shadow = hostEl.attachShadow({ mode: 'closed' });
