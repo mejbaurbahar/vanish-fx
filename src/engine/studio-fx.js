@@ -38,6 +38,10 @@
       this.lastFrameAt = 0;
       this.avgFrameMs = 16;
       this.maxEchoFrames = 6;
+      this.frameCx = 0.5;
+      this.frameCy = 0.5;
+      this.frameZoom = 1.0;
+      this.laserTrail = [];
 
       if (this.gl) {
         this._initWebGL2();
@@ -63,7 +67,7 @@
         uniform sampler2D uMask;
         uniform vec2 uTexel;
         uniform float uTime;
-        uniform int uMode; // 1=hologram, 2=cinema, 3=cyberpunk
+        uniform int uMode; // 1=hologram, 2=cinema, 3=cyberpunk, 4=privacyBlur, 5=privacyDark
         uniform float uAudio;
 
         out vec4 fragColor;
@@ -129,6 +133,26 @@
             vec3 neonEdge = mix(vec3(0.95, 0.15, 0.95), vec3(0.08, 0.92, 1.0), sin(uv.y * 6.0 + uTime * 2.5) * 0.5 + 0.5);
             col = mix(base.rgb * 0.70, cyberPerson, m);
             col += neonEdge * edge * 1.35;
+          } else if (uMode == 4) {
+            // Privacy Room Blur (multi-tap bokeh blur on background, crisp person)
+            vec2 off = uTexel * 3.8;
+            vec3 bgBlur = (
+              texture(uVideo, uv + vec2(-off.x, -off.y)).rgb +
+              texture(uVideo, uv + vec2(0.0, -off.y)).rgb +
+              texture(uVideo, uv + vec2(off.x, -off.y)).rgb +
+              texture(uVideo, uv + vec2(-off.x, 0.0)).rgb +
+              base.rgb +
+              texture(uVideo, uv + vec2(off.x, 0.0)).rgb +
+              texture(uVideo, uv + vec2(-off.x, off.y)).rgb +
+              texture(uVideo, uv + vec2(0.0, off.y)).rgb +
+              texture(uVideo, uv + vec2(off.x, off.y)).rgb
+            ) / 9.0;
+            col = mix(bgBlur, base.rgb, smoothstep(0.28, 0.72, m));
+          } else if (uMode == 5) {
+            // Privacy Dark Studio (obscures cluttered room into sleek dark studio)
+            vec3 darkBg = base.rgb * 0.14 + vec3(0.02, 0.03, 0.05);
+            vec3 personLit = base.rgb * 1.04 + vec3(0.15, 0.55, 0.95) * edge * 0.25;
+            col = mix(darkBg, personLit, smoothstep(0.28, 0.72, m));
           }
 
           // Audio-reactive voice aura around silhouette
@@ -231,6 +255,9 @@
       const mode = (settings && settings.fxMode) || 'none';
       const arOrb = Boolean(settings && settings.arOrb);
       const voiceAura = Boolean(settings && settings.voiceAura);
+      const autoFrame = Boolean(settings && settings.autoFrame);
+      const laserPointer = Boolean(settings && settings.laserPointer);
+      const presenterName = (settings && settings.presenterName) ? String(settings.presenterName).trim() : '';
 
       if (mode !== this.activeMode) {
         this.activeMode = mode;
@@ -242,7 +269,7 @@
         this.transitionBlend = t * t * (3 - 2 * t);
       }
 
-      if (mode === 'none' && !arOrb && !voiceAura) {
+      if (mode === 'none' && !arOrb && !voiceAura && !autoFrame && !laserPointer && !presenterName) {
         ctx.drawImage(videoEl, 0, 0, width, height);
         return;
       }
@@ -256,8 +283,18 @@
         if (voiceAura && this.glReady) {
           this._renderVoiceAura2D(ctx, width, height, audioLevel, now);
         }
-      } else if (this.glReady && softAlpha && (mode === 'hologram' || mode === 'cinema' || mode === 'cyberpunk' || voiceAura)) {
-        const modeInt = mode === 'hologram' ? 1 : mode === 'cinema' ? 2 : mode === 'cyberpunk' ? 3 : 0;
+      } else if (
+        this.glReady &&
+        softAlpha &&
+        (mode === 'hologram' || mode === 'cinema' || mode === 'cyberpunk' || mode === 'privacyBlur' || mode === 'privacyDark' || voiceAura)
+      ) {
+        const modeInt =
+          mode === 'hologram' ? 1
+          : mode === 'cinema' ? 2
+          : mode === 'cyberpunk' ? 3
+          : mode === 'privacyBlur' ? 4
+          : mode === 'privacyDark' ? 5
+          : 0;
         if (this.transitionBlend < 0.99 && mode !== 'none') {
           ctx.drawImage(videoEl, 0, 0, width, height);
           this._renderWebGL2(ctx, videoEl, width, height, softAlpha, procW, procH, modeInt, voiceAura ? audioLevel : 0, now, this.transitionBlend);
@@ -268,7 +305,21 @@
         ctx.drawImage(videoEl, 0, 0, width, height);
       }
 
+      if (autoFrame && softAlpha) {
+        this._applySmartAutoFrame(ctx, width, height, softAlpha, procW, procH);
+      } else {
+        this.frameCx = 0.5;
+        this.frameCy = 0.5;
+        this.frameZoom = 1.0;
+      }
+
       const hands = frameInfo && Array.isArray(frameInfo.hands) ? frameInfo.hands : [];
+      if (laserPointer && hands.length > 0) {
+        this._renderLaserPointer(ctx, width, height, hands[0], now);
+      } else {
+        this.laserTrail = [];
+      }
+
       if (arOrb && hands.length > 0) {
         this.lastHandSeenAt = now;
         this._renderHandOrbs(ctx, width, height, hands, audioLevel, now, 1);
@@ -278,6 +329,10 @@
       } else {
         this.smoothHands = [];
         this._updateAndDrawSparks(ctx, now);
+      }
+
+      if (presenterName) {
+        this._renderPresenterLowerThird(ctx, width, height, presenterName, audioLevel);
       }
     }
 
@@ -447,6 +502,109 @@
         ctx.arc(sp.x, sp.y, 3.5 * sp.life + 1, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    _applySmartAutoFrame(ctx, width, height, softAlpha, procW, procH) {
+      let minX = procW, maxX = -1, minY = procH, maxY = -1, cnt = 0;
+      for (let y = 0; y < procH; y += 2) {
+        const row = y * procW;
+        for (let x = 0; x < procW; x += 2) {
+          if (softAlpha[row + x] > 0.35) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+            cnt++;
+          }
+        }
+      }
+      if (cnt < 25) return;
+      const targetCx = ((minX + maxX) * 0.5) / procW;
+      const targetCy = (minY * 0.65 + maxY * 0.35) / procH;
+      const span = Math.max((maxX - minX) / procW, (maxY - minY) / procH);
+      const targetZoom = Math.max(1.06, Math.min(1.38, 0.72 / Math.max(0.35, span)));
+      // Smooth deadzone + EMA to prevent micro-jitter
+      if (Math.abs(targetCx - this.frameCx) > 0.02) this.frameCx = this.frameCx * 0.9 + targetCx * 0.1;
+      if (Math.abs(targetCy - this.frameCy) > 0.02) this.frameCy = this.frameCy * 0.9 + targetCy * 0.1;
+      this.frameZoom = this.frameZoom * 0.92 + targetZoom * 0.08;
+
+      const sw = width / this.frameZoom;
+      const sh = height / this.frameZoom;
+      const sx = Math.max(0, Math.min(width - sw, this.frameCx * width - sw * 0.5));
+      const sy = Math.max(0, Math.min(height - sh, this.frameCy * height - sh * 0.5));
+      ctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, width, height);
+    }
+
+    _renderLaserPointer(ctx, width, height, hand, now) {
+      const lx = (typeof hand.indexX === 'number' ? hand.indexX : hand.palmX) * width;
+      const ly = (typeof hand.indexY === 'number' ? hand.indexY : hand.palmY) * height;
+      ctx.save();
+      if (hand.isOpen) {
+        // Open palm -> Spotlight mode (dims surroundings softly)
+        const spot = ctx.createRadialGradient(lx, ly, Math.min(width, height) * 0.08, lx, ly, Math.min(width, height) * 0.28);
+        spot.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+        spot.addColorStop(0.65, 'rgba(0, 0, 0, 0.15)');
+        spot.addColorStop(1, 'rgba(0, 0, 0, 0.58)');
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, width, height);
+      } else {
+        // Index finger -> Laser pointer + fading trail
+        this.laserTrail.push({ x: lx, y: ly, t: now });
+        this.laserTrail = this.laserTrail.filter((pt) => now - pt.t < 240);
+        if (this.laserTrail.length > 1) {
+          ctx.lineCap = 'round';
+          for (let i = 1; i < this.laserTrail.length; i++) {
+            const alpha = (i / this.laserTrail.length) * 0.65;
+            ctx.strokeStyle = `rgba(255, 45, 85, ${alpha.toFixed(2)})`;
+            ctx.lineWidth = 4 * (i / this.laserTrail.length) + 1;
+            ctx.beginPath();
+            ctx.moveTo(this.laserTrail[i - 1].x, this.laserTrail[i - 1].y);
+            ctx.lineTo(this.laserTrail[i].x, this.laserTrail[i].y);
+            ctx.stroke();
+          }
+        }
+        const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 16);
+        glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        glow.addColorStop(0.35, 'rgba(255, 45, 85, 0.95)');
+        glow.addColorStop(1, 'rgba(255, 45, 85, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _renderPresenterLowerThird(ctx, width, height, text, audioLevel) {
+      ctx.save();
+      const padX = 16;
+      const padY = 14;
+      const fontSize = Math.max(13, Math.round(height * 0.028));
+      ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
+      const tw = ctx.measureText(text).width;
+      const boxW = Math.min(width - 32, tw + 36);
+      const boxH = fontSize + 18;
+      const bx = padX;
+      const by = height - boxH - padY;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.strokeStyle = audioLevel > 0.06 ? 'rgba(199, 251, 3, 0.9)' : 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Live speaker dot
+      ctx.fillStyle = audioLevel > 0.06 ? '#c7fb03' : '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(bx + 14, by + boxH * 0.5, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + 26, by + boxH * 0.5 + 1, boxW - 34);
       ctx.restore();
     }
   }

@@ -21,6 +21,9 @@
     fxMode: 'none',
     arOrb: false,
     voiceAura: false,
+    autoFrame: false,
+    laserPointer: false,
+    presenterName: '',
   };
 
   function broadcastState() {

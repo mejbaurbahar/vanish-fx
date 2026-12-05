@@ -110,8 +110,9 @@
         const handSnap = this._detectHandPinchRelease(hands, now);
         if (handSnap) this.lastVisualSnapAt = now;
 
-        const visualRecent = now - this.lastVisualSnapAt <= this.fusionWindowMs;
-        const audioRecent = now - this.lastAudioSnapAt <= this.fusionWindowMs;
+        const win = document.hidden ? 420 : this.fusionWindowMs;
+        const visualRecent = now - this.lastVisualSnapAt <= win;
+        const audioRecent = now - this.lastAudioSnapAt <= win;
 
         if (this.requireAudio) {
           if (visualRecent && audioRecent) this._fire(now);

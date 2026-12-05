@@ -12,6 +12,9 @@ const DEFAULT_SETTINGS = {
   fxMode: 'none',
   arOrb: false,
   voiceAura: false,
+  autoFrame: false,
+  laserPointer: false,
+  presenterName: '',
 };
 
 const els = {
@@ -38,6 +41,9 @@ const els = {
   poseDurationVal: document.getElementById('poseDurationVal'),
   dirButtons: document.querySelectorAll('.dir-btn'),
   fxMode: document.getElementById('fxMode'),
+  presenterName: document.getElementById('presenterName'),
+  autoFrameToggle: document.getElementById('autoFrameToggle'),
+  laserPointerToggle: document.getElementById('laserPointerToggle'),
   arOrbToggle: document.getElementById('arOrbToggle'),
   voiceAuraToggle: document.getElementById('voiceAuraToggle'),
   autoMuteToggle: document.getElementById('autoMuteToggle'),
@@ -125,6 +131,9 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.poseDuration.value = cfg.poseDuration || 3;
   els.poseDurationVal.textContent = `${Number(cfg.poseDuration || 3)}s`;
   els.fxMode.value = cfg.fxMode || 'none';
+  els.presenterName.value = cfg.presenterName || '';
+  els.autoFrameToggle.checked = Boolean(cfg.autoFrame);
+  els.laserPointerToggle.checked = Boolean(cfg.laserPointer);
   els.arOrbToggle.checked = Boolean(cfg.arOrb);
   els.voiceAuraToggle.checked = Boolean(cfg.voiceAura);
   els.autoMuteToggle.checked = Boolean(cfg.autoMute);
@@ -183,6 +192,9 @@ els.dirButtons.forEach((btn) => {
 });
 
 els.fxMode.addEventListener('change', () => saveSetting({ fxMode: els.fxMode.value }));
+els.presenterName.addEventListener('input', () => saveSetting({ presenterName: els.presenterName.value }));
+els.autoFrameToggle.addEventListener('change', () => saveSetting({ autoFrame: els.autoFrameToggle.checked }));
+els.laserPointerToggle.addEventListener('change', () => saveSetting({ laserPointer: els.laserPointerToggle.checked }));
 els.arOrbToggle.addEventListener('change', () => saveSetting({ arOrb: els.arOrbToggle.checked }));
 els.voiceAuraToggle.addEventListener('change', () => saveSetting({ voiceAura: els.voiceAuraToggle.checked }));
 els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.autoMuteToggle.checked }));

@@ -23,11 +23,12 @@
 - **Supported Video Call Platforms**: Google Meet, Microsoft Teams, Zoom Web, Discord, Jitsi, Whereby, Slack, and standard WebRTC `getUserMedia` browser video calls.
 
 ## Core Capabilities
-1. **Hand & Snap AI Triggering**: MediaPipe `HandLandmarker` (21-point hand tracking) combined with Web Audio API acoustic transient verification (spectral centroid & zero-crossing rate) isolates Finger Snap, Clap, Hand Wave, or keyboard shortcut (`Alt+Shift+S` / `Alt+Shift+P`).
+1. **Hand & Snap AI Triggering**: MediaPipe `HandLandmarker` (21-point hand tracking) combined with Web Audio API acoustic transient verification (spectral centroid & zero-crossing rate) isolates Finger Snap, Clap, Hand Wave, or keyboard shortcut (`Alt+Shift+S` / `Alt+Shift+P`), powered by an unthrottled Web Worker timer so Snap detection stays fast even in background tabs during screen sharing.
 2. **WebGL2 Dust Particle Engine**: 8,000+ GPU-instanced particles with curl turbulence, ember edge shimmer, 4 directions (Right, Left, Up, Swirl), customizable duration (`1.0s–4.0s`), and deterministic reverse return.
-3. **Clean Room Plate**: Automatic or 1-click 3-second temporal median empty-room background capture that preserves full-resolution wall and room textures with zero silhouette halo.
+3. **Clean Room Plate**: Automatic or 1-click 3-second temporal median empty-room background capture with live background healing and stabilized optical flow.
 4. **Stay-in-Meeting Pose Loop (3s–10s)**: Rolling activity buffer with frame-similarity loop selection, natural eye blinks, multi-segment crossfade, and an invisible `850ms` cross-fade return transition.
-5. **Floating In-Call HUD**: Draggable Shadow DOM control pill (`VANISH`) and setup drawer inside active video calls.
+5. **AI Studio FX & Multi-Purpose Camera Studio**: WebGL2 shaders with `350ms` smoothstep crossfades for **Hologram Mode**, **Cinema Studio Light**, **Cyberpunk Neon**, **Motion Echo Trails**, **Privacy Room Blur**, and **Privacy Dark Studio**, plus **Smart Auto-Framing**, **Gesture Laser Pointer & Spotlight**, **Hand Energy Orb (AR)**, **Voice-Reactive Aura**, and **Presenter Lower-Third Badge**.
+6. **Screen-Share Stealth HUD & Private PiP Controller**: Automatically hides the in-page floating HUD during `getDisplayMedia` screen sharing so participants never see it, while offering a Pop-out Document Picture-in-Picture (`⧉`) mini controller for private access.
 
 ## Official Store Distribution
 - Chrome Web Store: https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak

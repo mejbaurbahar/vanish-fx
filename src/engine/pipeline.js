@@ -16,9 +16,12 @@
           triggerMode: 'snap',   // 'snap' | 'sound' | 'wave' | 'manual'
           vanishAction: 'vanish', // 'vanish' | 'loop'
           hotkey: 'Alt+Shift+S',
-          fxMode: 'none',        // 'none' | 'hologram' | 'cinema' | 'cyberpunk' | 'echo'
+          fxMode: 'none',        // 'none' | 'hologram' | 'cinema' | 'cyberpunk' | 'echo' | 'privacyBlur' | 'privacyDark'
           arOrb: false,
           voiceAura: false,
+          autoFrame: false,
+          laserPointer: false,
+          presenterName: '',
         },
         settings || {}
       );
@@ -422,14 +425,32 @@
         this.rafId = requestAnimationFrame(rafTick);
       };
 
-      // Keep camera pipeline & triggers alive even when tab is backgrounded during screen share
-      this.bgTimerId = setInterval(() => {
-        if (this.destroyed) return;
-        const now = performance.now();
-        if (document.hidden && now - lastTickAt >= 33) {
-          runFrame(now);
-        }
-      }, 40);
+      // Unthrottled Web Worker timer keeps camera pipeline & snap detection fast in background tabs
+      try {
+        const blob = new Blob(
+          ['let t=null;self.onmessage=e=>{if(e.data==="start"){if(!t)t=setInterval(()=>self.postMessage(1),38);}else{clearInterval(t);t=null;}};'],
+          { type: 'application/javascript' }
+        );
+        const url = URL.createObjectURL(blob);
+        this.bgWorker = new Worker(url);
+        URL.revokeObjectURL(url);
+        this.bgWorker.onmessage = () => {
+          if (this.destroyed) return;
+          const now = performance.now();
+          if (document.hidden && now - lastTickAt >= 32) {
+            runFrame(now);
+          }
+        };
+        this.bgWorker.postMessage('start');
+      } catch (_) {
+        this.bgTimerId = setInterval(() => {
+          if (this.destroyed) return;
+          const now = performance.now();
+          if (document.hidden && now - lastTickAt >= 32) {
+            runFrame(now);
+          }
+        }, 40);
+      }
 
       this.rafId = requestAnimationFrame(rafTick);
     }
@@ -438,6 +459,12 @@
       this.destroyed = true;
       if (this.rafId) cancelAnimationFrame(this.rafId);
       if (this.bgTimerId) clearInterval(this.bgTimerId);
+      if (this.bgWorker) {
+        try {
+          this.bgWorker.postMessage('stop');
+          this.bgWorker.terminate();
+        } catch (_) {}
+      }
       if (this.presenceLoop) this.presenceLoop.destroy();
       if (this.realStream) {
         this.realStream.getTracks().forEach((t) => {

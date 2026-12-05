@@ -28,10 +28,14 @@
     fxMode: 'none',
     arOrb: false,
     voiceAura: false,
+    autoFrame: false,
+    laserPointer: false,
+    presenterName: '',
   };
 
   let hostEl = null;
   let shadow = null;
+  let pipWin = null;
   let isMounted = false;
   let isScreenSharing = false;
   let currentCfg = Object.assign({}, DEFAULT_SETTINGS);
@@ -314,13 +318,22 @@
               <span class="lbl">AI Studio FX</span>
               <select id="hudFxMode">
                 <option value="none">Normal Camera</option>
-                <option value="hologram">Hologram Mode</option>
+                <option value="privacyBlur">Privacy Room Blur</option>
+                <option value="privacyDark">Privacy Dark Studio</option>
                 <option value="cinema">Cinema Studio Light</option>
+                <option value="hologram">Hologram Mode</option>
                 <option value="cyberpunk">Cyberpunk Neon</option>
                 <option value="echo">Motion Echo Trails</option>
               </select>
             </div>
 
+            <div class="field">
+              <span class="lbl">Presenter Badge (Lower-Third)</span>
+              <input type="text" id="hudPresenterName" placeholder="e.g. Alex · Host" maxlength="36" style="width:100%;padding:6px 8px;border:1.5px solid #18181b;border-radius:8px;font-size:12px;" />
+            </div>
+
+            <label class="trow"><span>Smart Auto-Framing</span><input type="checkbox" id="hudAutoFrame" /></label>
+            <label class="trow"><span>Gesture Laser &amp; Spotlight</span><input type="checkbox" id="hudLaserPointer" /></label>
             <label class="trow"><span>Hand Energy Orb (AR)</span><input type="checkbox" id="hudArOrb" /></label>
             <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
             <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
@@ -336,6 +349,7 @@
           </div>
           <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>SNAP</span></button>
           <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>POSE</span></button>
+          <button type="button" class="btn-icon" id="hudPipBtn" title="Pop-out Mini Controller (Private during tab/window share)">⧉</button>
           <button type="button" class="btn-icon" id="hudGearBtn" title="Setup & Settings">⚙</button>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
@@ -352,6 +366,7 @@
     const q = (id) => shadow.getElementById(id);
     q('hudSnapBtn').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
     q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
+    q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
     q('hudGearBtn').addEventListener('click', () => q('drawer').classList.toggle('open'));
     q('hudMinBtn').addEventListener('click', () => {
@@ -363,6 +378,9 @@
     q('hudAction').addEventListener('change', (e) => savePatch({ vanishAction: e.target.value }));
     q('hudHotkey').addEventListener('change', (e) => savePatch({ hotkey: e.target.value }));
     q('hudFxMode').addEventListener('change', (e) => savePatch({ fxMode: e.target.value }));
+    q('hudPresenterName').addEventListener('input', (e) => savePatch({ presenterName: e.target.value }));
+    q('hudAutoFrame').addEventListener('change', (e) => savePatch({ autoFrame: e.target.checked }));
+    q('hudLaserPointer').addEventListener('change', (e) => savePatch({ laserPointer: e.target.checked }));
     q('hudArOrb').addEventListener('change', (e) => savePatch({ arOrb: e.target.checked }));
     q('hudVoiceAura').addEventListener('change', (e) => savePatch({ voiceAura: e.target.checked }));
     q('hudAutoMute').addEventListener('change', (e) => savePatch({ autoMute: e.target.checked }));
@@ -437,6 +455,9 @@
     q('hudPoseDur').value = currentCfg.poseDuration || 3;
     q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
     q('hudFxMode').value = currentCfg.fxMode || 'none';
+    q('hudPresenterName').value = currentCfg.presenterName || '';
+    q('hudAutoFrame').checked = Boolean(currentCfg.autoFrame);
+    q('hudLaserPointer').checked = Boolean(currentCfg.laserPointer);
     q('hudArOrb').checked = Boolean(currentCfg.arOrb);
     q('hudVoiceAura').checked = Boolean(currentCfg.voiceAura);
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
@@ -501,6 +522,57 @@
       dot.className = 'dot';
       st.textContent = 'Ready';
     }
+    syncPipState();
+  }
+
+  function syncPipState() {
+    if (!pipWin || pipWin.closed) return;
+    const doc = pipWin.document;
+    const pSt = doc.getElementById('pipStatus');
+    const pSnap = doc.getElementById('pipSnap');
+    const pPose = doc.getElementById('pipPose');
+    if (!pSt || !pSnap || !pPose) return;
+    if (latestState.looping || latestState.state === 'looping') {
+      pSt.textContent = 'In Pose Loop';
+      pSnap.textContent = '🫰 SNAP';
+      pPose.textContent = '∞ STOP';
+    } else if (latestState.vanished) {
+      pSt.textContent = 'Vanished';
+      pSnap.textContent = '🫰 RETURN';
+      pPose.textContent = '∞ POSE';
+    } else {
+      pSt.textContent = 'Active';
+      pSnap.textContent = '🫰 SNAP';
+      pPose.textContent = '∞ POSE';
+    }
+  }
+
+  async function togglePipController() {
+    if (pipWin && !pipWin.closed) {
+      pipWin.close();
+      pipWin = null;
+      return;
+    }
+    if (!('documentPictureInPicture' in window)) return;
+    try {
+      pipWin = await window.documentPictureInPicture.requestWindow({ width: 310, height: 112 });
+      const doc = pipWin.document;
+      doc.body.style.cssText = 'margin:0;padding:10px;background:#0f172a;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:8px;';
+      doc.body.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;">
+          <span>VANISH FX · <span id="pipStatus">Active</span></span>
+          <span style="opacity:.65;font-size:11px;">Private Controller</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="pipSnap" style="flex:1;padding:10px;border-radius:10px;border:0;background:#c7fb03;color:#111;font-weight:800;cursor:pointer;">🫰 SNAP</button>
+          <button id="pipPose" style="flex:1;padding:10px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;font-weight:800;cursor:pointer;">∞ POSE</button>
+        </div>
+      `;
+      doc.getElementById('pipSnap').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
+      doc.getElementById('pipPose').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
+      pipWin.addEventListener('pagehide', () => { pipWin = null; });
+      syncPipState();
+    } catch (_) {}
   }
 
   chrome.storage.local.get(DEFAULT_SETTINGS, (items) => {
