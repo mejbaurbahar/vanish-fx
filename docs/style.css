@@ -562,6 +562,21 @@ body {
   flex-shrink: 0;
   white-space: nowrap;
 }
+.coming-soon-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef08a;
+  color: #854d0e;
+  border: 1px solid #facc15;
+  font-family: "Mona Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
 
 /* Reviews Cards (Orange + Navy Dog-Ear Fold) */
 .reviews-grid {
