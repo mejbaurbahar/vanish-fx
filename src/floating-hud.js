@@ -252,6 +252,11 @@
         .key-row { display: flex; gap: 5px; align-items: center; }
         .key-row input { flex: 1; min-width: 0; background: #fff; color: #0b0b12; border: 1.5px solid #0b0b12; border-radius: 8px; padding: 5px 7px; font-size: 11px; }
         .key-btn { background: #0b0b12; color: #d9ff4e; border: 0; border-radius: 8px; padding: 5px 8px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+        .hud-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .hud-tab { padding: 5px 4px; border-radius: 999px; border: 1.5px solid #0b0b12; background: #fff; color: #0b0b12; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+        .hud-tab.active { background: #d9ff4e; box-shadow: 1px 2px 0 #0b0b12; }
+        .hud-panel { display: none; flex-direction: column; gap: 8px; }
+        .hud-panel.active { display: flex; }
       </style>
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
@@ -292,99 +297,111 @@
               </div>
             </div>
 
-            <div class="field">
-              <span class="lbl">Trigger mode</span>
-              <div class="mode-grid" id="hudTriggerGrid">
-                <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
-                <button type="button" class="mode-card" data-mode="sound">👏<span>Sound</span></button>
-                <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
-                <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+            <div class="hud-tabs">
+              <button type="button" class="hud-tab active" data-htab="vanish">🫰 Vanish</button>
+              <button type="button" class="hud-tab" data-htab="studio">✨ Studio</button>
+              <button type="button" class="hud-tab" data-htab="copilot">🤖 AI</button>
+            </div>
+
+            <div class="hud-panel active" data-hpanel="vanish">
+              <div class="field">
+                <span class="lbl">Trigger mode</span>
+                <div class="mode-grid" id="hudTriggerGrid">
+                  <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
+                  <button type="button" class="mode-card" data-mode="sound">👏<span>Sound</span></button>
+                  <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
+                  <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+                </div>
+              </div>
+
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl">Action</span>
+                  <select id="hudAction">
+                    <option value="vanish">Vanish (Room)</option>
+                    <option value="loop">Pose Loop (AFK)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <span class="lbl">Shortcut</span>
+                  <select id="hudHotkey">
+                    <option value="Alt+Shift+S">Alt+Shift+S</option>
+                    <option value="Alt+Shift+V">Alt+Shift+V</option>
+                    <option value="Alt+Shift+X">Alt+Shift+X</option>
+                    <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
+                  <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
+                </div>
+                <div class="field">
+                  <span class="lbl"><span>Dust Speed</span><b id="hudDurVal">2.2s</b></span>
+                  <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
+                </div>
+              </div>
+
+              <div class="field">
+                <span class="lbl"><span>Set Pose Duration (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
+                <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
+              </div>
+
+              <div class="field">
+                <span class="lbl">Dust direction</span>
+                <div class="dirs" id="hudDirs">
+                  <button type="button" class="dir active" data-dir="right">Right</button>
+                  <button type="button" class="dir" data-dir="left">Left</button>
+                  <button type="button" class="dir" data-dir="up">Up</button>
+                  <button type="button" class="dir" data-dir="swirl">Swirl</button>
+                </div>
+              </div>
+
+              <div class="room-box">
+                <button type="button" class="room-btn" id="hudCaptureRoom">📸 CAPTURE CLEAN ROOM (3S)</button>
+                <div class="lbl" id="hudCaptureStatus">Optional: captures 100% real empty room</div>
               </div>
             </div>
 
-            <div class="row2">
+            <div class="hud-panel" data-hpanel="studio">
               <div class="field">
-                <span class="lbl">Action</span>
-                <select id="hudAction">
-                  <option value="vanish">Vanish (Room)</option>
-                  <option value="loop">Pose Loop (AFK)</option>
+                <span class="lbl">AI Studio FX</span>
+                <select id="hudFxMode">
+                  <option value="none">Normal Camera</option>
+                  <option value="privacyBlur">Privacy Room Blur</option>
+                  <option value="privacyDark">Privacy Dark Studio</option>
+                  <option value="cinema">Cinema Studio Light</option>
+                  <option value="hologram">Hologram Mode</option>
+                  <option value="cyberpunk">Cyberpunk Neon</option>
+                  <option value="echo">Motion Echo Trails</option>
                 </select>
               </div>
+
               <div class="field">
-                <span class="lbl">Shortcut</span>
-                <select id="hudHotkey">
-                  <option value="Alt+Shift+S">Alt+Shift+S</option>
-                  <option value="Alt+Shift+V">Alt+Shift+V</option>
-                  <option value="Alt+Shift+X">Alt+Shift+X</option>
-                  <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
-                </select>
+                <span class="lbl">Presenter Badge (Lower-Third)</span>
+                <input type="text" id="hudPresenterName" placeholder="e.g. Alex · Host" maxlength="36" style="width:100%;padding:6px 8px;border:1.5px solid #18181b;border-radius:8px;font-size:12px;" />
               </div>
+
+              <label class="trow"><span>Smart Auto-Framing</span><input type="checkbox" id="hudAutoFrame" /></label>
+              <label class="trow"><span>Gesture Laser &amp; Spotlight</span><input type="checkbox" id="hudLaserPointer" /></label>
+              <label class="trow"><span>Hand Energy Orb (AR)</span><input type="checkbox" id="hudArOrb" /></label>
+              <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
             </div>
 
-            <div class="row2">
-              <div class="field">
-                <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
-                <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
+            <div class="hud-panel" data-hpanel="copilot">
+              <div class="room-box">
+                <label class="trow"><span>🤖 Private AI Answer (Auto)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
+                <div class="key-row">
+                  <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
+                  <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
+                </div>
+                <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
+                <div class="lbl" id="hudKeyStatus">Stored locally · Streaming GPT-4o-mini</div>
               </div>
-              <div class="field">
-                <span class="lbl"><span>Dust Duration</span><b id="hudDurVal">2.2s</b></span>
-                <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
-              </div>
-            </div>
-
-            <div class="field">
-              <span class="lbl"><span>Set Pose Duration (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
-              <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
-            </div>
-
-            <div class="field">
-              <span class="lbl">Dust direction</span>
-              <div class="dirs" id="hudDirs">
-                <button type="button" class="dir active" data-dir="right">Right</button>
-                <button type="button" class="dir" data-dir="left">Left</button>
-                <button type="button" class="dir" data-dir="up">Up</button>
-                <button type="button" class="dir" data-dir="swirl">Swirl</button>
-              </div>
-            </div>
-
-            <div class="room-box">
-              <button type="button" class="room-btn" id="hudCaptureRoom">📸 CAPTURE CLEAN ROOM (3S)</button>
-              <div class="lbl" id="hudCaptureStatus">Optional: captures 100% real empty room</div>
-            </div>
-
-            <div class="field">
-              <span class="lbl">AI Studio FX</span>
-              <select id="hudFxMode">
-                <option value="none">Normal Camera</option>
-                <option value="privacyBlur">Privacy Room Blur</option>
-                <option value="privacyDark">Privacy Dark Studio</option>
-                <option value="cinema">Cinema Studio Light</option>
-                <option value="hologram">Hologram Mode</option>
-                <option value="cyberpunk">Cyberpunk Neon</option>
-                <option value="echo">Motion Echo Trails</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <span class="lbl">Presenter Badge (Lower-Third)</span>
-              <input type="text" id="hudPresenterName" placeholder="e.g. Alex · Host" maxlength="36" style="width:100%;padding:6px 8px;border:1.5px solid #18181b;border-radius:8px;font-size:12px;" />
-            </div>
-
-            <label class="trow"><span>Smart Auto-Framing</span><input type="checkbox" id="hudAutoFrame" /></label>
-            <label class="trow"><span>Gesture Laser &amp; Spotlight</span><input type="checkbox" id="hudLaserPointer" /></label>
-            <label class="trow"><span>Hand Energy Orb (AR)</span><input type="checkbox" id="hudArOrb" /></label>
-            <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
-            <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
-            <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
-
-            <div class="room-box" style="margin-top:4px;">
-              <label class="trow"><span>🤖 Private AI Answer (Auto)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
-              <div class="key-row">
-                <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
-                <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
-              </div>
-              <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
-              <div class="lbl" id="hudKeyStatus">Stored locally · Streaming GPT-4o-mini</div>
+              <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
+              <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
             </div>
           </div>
         </div>
@@ -418,6 +435,13 @@
     q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
     q('hudGearBtn').addEventListener('click', () => q('drawer').classList.toggle('open'));
+    shadow.querySelectorAll('.hud-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.htab;
+        shadow.querySelectorAll('.hud-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        shadow.querySelectorAll('.hud-panel').forEach((p) => p.classList.toggle('active', p.dataset.hpanel === t));
+      });
+    });
     q('hudMinBtn').addEventListener('click', () => {
       q('wrap').classList.toggle('minimized');
       if (q('wrap').classList.contains('minimized')) q('drawer').classList.remove('open');

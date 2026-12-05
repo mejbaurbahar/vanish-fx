@@ -60,159 +60,171 @@
     </section>
 
     <section class="controls">
-      <div class="control-row-2">
+      <div class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="vanish">🫰 Vanish</button>
+        <button type="button" class="tab-btn" data-tab="studio">✨ Studio FX</button>
+        <button type="button" class="tab-btn" data-tab="copilot">🤖 AI Copilot</button>
+      </div>
+
+      <div class="tab-panel active" data-panel="vanish">
+        <div class="control-row-2">
+          <div class="control-item">
+            <label class="lbl" for="triggerMode">Trigger by</label>
+            <select id="triggerMode" class="select">
+              <option value="snap">Finger Snap</option>
+              <option value="sound">Clap / Sound</option>
+              <option value="wave">Hand Wave</option>
+              <option value="manual">Manual / Hotkey</option>
+            </select>
+          </div>
+          <div class="control-item">
+            <label class="lbl" for="vanishAction">Snap does</label>
+            <select id="vanishAction" class="select">
+              <option value="vanish">Vanish (Room)</option>
+              <option value="loop">Pose Loop (AFK)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control-row-2">
+          <div class="control-item">
+            <div class="control-head">
+              <label for="sensitivity">Sensitivity</label>
+              <span class="val" id="sensitivityVal">6</span>
+            </div>
+            <input type="range" id="sensitivity" min="1" max="10" step="1" value="6" />
+          </div>
+          <div class="control-item">
+            <div class="control-head">
+              <label for="dustDuration">Dust speed</label>
+              <span class="val" id="dustDurationVal">2.2s</span>
+            </div>
+            <input type="range" id="dustDuration" min="1.0" max="4.0" step="0.2" value="2.2" />
+          </div>
+        </div>
+
+        <div class="control-row-2">
+          <div class="control-item">
+            <div class="control-head">
+              <label for="poseDuration">Pose loop</label>
+              <span class="val" id="poseDurationVal">3s</span>
+            </div>
+            <input type="range" id="poseDuration" min="3" max="10" step="1" value="3" />
+          </div>
+          <div class="control-item">
+            <label class="lbl" for="hotkeySelect">Shortcut</label>
+            <select id="hotkeySelect" class="select compact" style="width:100%;">
+              <option value="Alt+Shift+S">Alt+Shift+S</option>
+              <option value="Alt+Shift+V">Alt+Shift+V</option>
+              <option value="Alt+Shift+X">Alt+Shift+X</option>
+              <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+            </select>
+          </div>
+        </div>
+
         <div class="control-item">
-          <label class="lbl" for="triggerMode">Trigger by</label>
-          <select id="triggerMode" class="select">
-            <option value="snap">Finger Snap</option>
-            <option value="sound">Clap / Sound</option>
-            <option value="wave">Hand Wave</option>
-            <option value="manual">Manual / Hotkey</option>
-          </select>
+          <div class="control-head">
+            <label for="dustDirection">Dust direction</label>
+          </div>
+          <div class="dir-group" id="dustDirection">
+            <button type="button" class="dir-btn active" data-dir="right">Right</button>
+            <button type="button" class="dir-btn" data-dir="left">Left</button>
+            <button type="button" class="dir-btn" data-dir="up">Up</button>
+            <button type="button" class="dir-btn" data-dir="swirl">Swirl</button>
+          </div>
         </div>
+      </div>
+
+      <div class="tab-panel" data-panel="studio">
         <div class="control-item">
-          <label class="lbl" for="vanishAction">Snap does</label>
-          <select id="vanishAction" class="select">
-            <option value="vanish">Vanish (Room)</option>
-            <option value="loop">Pose Loop (AFK)</option>
-          </select>
+          <div class="control-head">
+            <label for="fxMode">AI Studio FX</label>
+            <select id="fxMode" class="select compact">
+              <option value="none">Normal Camera</option>
+              <option value="privacyBlur">Privacy Room Blur</option>
+              <option value="privacyDark">Privacy Dark Studio</option>
+              <option value="cinema">Cinema Studio Light</option>
+              <option value="hologram">Hologram Mode</option>
+              <option value="cyberpunk">Cyberpunk Neon</option>
+              <option value="echo">Motion Echo Trails</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control-item">
+          <div class="control-head">
+            <label for="presenterName">Presenter Badge</label>
+            <input type="text" id="presenterName" class="select compact" placeholder="e.g. Alex · Host" maxlength="36" style="width: 145px; text-align: left;" />
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <span>Smart Auto-Framing</span>
+          <label class="switch small">
+            <input type="checkbox" id="autoFrameToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>Gesture Laser &amp; Spotlight</span>
+          <label class="switch small">
+            <input type="checkbox" id="laserPointerToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>Hand Energy Orb (AR)</span>
+          <label class="switch small">
+            <input type="checkbox" id="arOrbToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>Voice-Reactive Aura</span>
+          <label class="switch small">
+            <input type="checkbox" id="voiceAuraToggle" />
+            <span class="slider"></span>
+          </label>
         </div>
       </div>
 
-      <div class="control-item">
-        <div class="control-head">
-          <label for="hotkeySelect">Shortcut key</label>
-          <select id="hotkeySelect" class="select compact">
-            <option value="Alt+Shift+S">Alt+Shift+S</option>
-            <option value="Alt+Shift+V">Alt+Shift+V</option>
-            <option value="Alt+Shift+X">Alt+Shift+X</option>
-            <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
-          </select>
+      <div class="tab-panel" data-panel="copilot">
+        <div class="toggle-row">
+          <span>🤖 Private AI Copilot (Auto-Answer)</span>
+          <label class="switch small">
+            <input type="checkbox" id="aiCopilotToggle" />
+            <span class="slider"></span>
+          </label>
         </div>
-      </div>
 
-      <div class="control-item">
-        <div class="control-head">
-          <label for="sensitivity">Snap sensitivity</label>
-          <span class="val" id="sensitivityVal">6</span>
+        <div class="control-item">
+          <div class="control-head">
+            <label for="openaiApiKey">OpenAI API Key</label>
+            <button type="button" id="testApiKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
+          </div>
+          <input type="password" id="openaiApiKey" class="select" placeholder="sk-... (stored locally only)" style="width:100%;" />
+          <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
+          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your own key · Fast GPT-4o-mini streaming</div>
         </div>
-        <input type="range" id="sensitivity" min="1" max="10" step="1" value="6" />
-      </div>
 
-      <div class="control-item">
-        <div class="control-head">
-          <label for="dustDuration">Dust duration</label>
-          <span class="val" id="dustDurationVal">2.2s</span>
+        <div class="toggle-row">
+          <span>Auto-mute extension audio</span>
+          <label class="switch small">
+            <input type="checkbox" id="autoMuteToggle" checked />
+            <span class="slider"></span>
+          </label>
         </div>
-        <input type="range" id="dustDuration" min="1.0" max="4.0" step="0.2" value="2.2" />
-      </div>
 
-      <div class="control-item">
-        <div class="control-head">
-          <label for="poseDuration">Set Pose duration (3s–10s)</label>
-          <span class="val" id="poseDurationVal">3s</span>
+        <div class="toggle-row">
+          <span>Require mic snap click</span>
+          <label class="switch small">
+            <input type="checkbox" id="audioConfirmToggle" checked />
+            <span class="slider"></span>
+          </label>
         </div>
-        <input type="range" id="poseDuration" min="3" max="10" step="1" value="3" />
-      </div>
-
-      <div class="control-item">
-        <div class="control-head">
-          <label for="dustDirection">Dust direction</label>
-        </div>
-        <div class="dir-group" id="dustDirection">
-          <button type="button" class="dir-btn active" data-dir="right">Right</button>
-          <button type="button" class="dir-btn" data-dir="left">Left</button>
-          <button type="button" class="dir-btn" data-dir="up">Up</button>
-          <button type="button" class="dir-btn" data-dir="swirl">Swirl</button>
-        </div>
-      </div>
-
-      <div class="control-item">
-        <div class="control-head">
-          <label for="fxMode">AI Studio FX</label>
-          <select id="fxMode" class="select compact">
-            <option value="none">Normal Camera</option>
-            <option value="privacyBlur">Privacy Room Blur</option>
-            <option value="privacyDark">Privacy Dark Studio</option>
-            <option value="cinema">Cinema Studio Light</option>
-            <option value="hologram">Hologram Mode</option>
-            <option value="cyberpunk">Cyberpunk Neon</option>
-            <option value="echo">Motion Echo Trails</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="control-item">
-        <div class="control-head">
-          <label for="presenterName">Presenter Badge</label>
-          <input type="text" id="presenterName" class="select compact" placeholder="e.g. Alex · Host" maxlength="36" style="width: 140px; text-align: left;" />
-        </div>
-      </div>
-
-      <div class="toggle-row">
-        <span>Smart Auto-Framing</span>
-        <label class="switch small">
-          <input type="checkbox" id="autoFrameToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>Gesture Laser &amp; Spotlight</span>
-        <label class="switch small">
-          <input type="checkbox" id="laserPointerToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>Hand Energy Orb (AR)</span>
-        <label class="switch small">
-          <input type="checkbox" id="arOrbToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>Voice-Reactive Aura</span>
-        <label class="switch small">
-          <input type="checkbox" id="voiceAuraToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>Auto-mute extension audio</span>
-        <label class="switch small">
-          <input type="checkbox" id="autoMuteToggle" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>Require mic snap click</span>
-        <label class="switch small">
-          <input type="checkbox" id="audioConfirmToggle" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="toggle-row">
-        <span>🤖 Private AI Copilot (Auto-Answer)</span>
-        <label class="switch small">
-          <input type="checkbox" id="aiCopilotToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="control-item">
-        <div class="control-head">
-          <label for="openaiApiKey">OpenAI API Key</label>
-          <button type="button" id="testApiKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
-        </div>
-        <input type="password" id="openaiApiKey" class="select" placeholder="sk-... (stored locally only)" style="width:100%;" />
-        <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
-        <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your own key · Fast GPT-4o-mini streaming</div>
       </div>
     </section>
 

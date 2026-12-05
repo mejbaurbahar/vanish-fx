@@ -213,6 +213,14 @@ els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfi
 els.aiCopilotToggle.addEventListener('change', () => saveSetting({ aiCopilotEnabled: els.aiCopilotToggle.checked }));
 els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
 els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.dataset.panel === tab));
+  });
+});
+
 els.testApiKeyBtn.addEventListener('click', () => {
   const key = (els.openaiApiKey.value || '').trim();
   els.apiKeyStatus.textContent = 'Checking key...';
