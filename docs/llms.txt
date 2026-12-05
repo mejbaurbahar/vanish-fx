@@ -1,21 +1,41 @@
-# Vanish FX® – AI Camera Effects
+# Vanish FX – AI Camera Effects
 
-> Disappear. Reappear. On-device AI dust disintegration, clean empty-room reconstruction, and natural 3s–10s Pose Loop for Google Meet, Microsoft Teams, Zoom Web, and Discord. Developed by sqatesting.com.
+> Vanish FX is a free, privacy-first, 100% on-device AI camera effects browser extension developed by SQATesting Agency (https://www.sqatesting.com/). It transforms live browser video calls on Google Meet, Microsoft Teams, Zoom Web, Discord, Jitsi, Whereby, and Slack using gesture-triggered WebGL2 dust disintegration, Clean Room Plate background reconstruction, and configurable 3s–10s Pose Loop effects.
 
-## Overview
+## Canonical Website & Pages
+- Homepage: https://vanish.sqatesting.com/
+- Features & Live Demo: https://vanish.sqatesting.com/features.html
+- Download (Chrome, Firefox, Edge, Safari): https://vanish.sqatesting.com/download.html
+- About SQATesting Agency: https://vanish.sqatesting.com/about.html
+- Privacy Policy & Support: https://vanish.sqatesting.com/legal.html
+
+## Product Facts
 - **Product Name**: Vanish FX – AI Camera Effects
-- **Website**: https://vanish.sqatesting.com/
-- **Developer**: SQATesting Agency (https://www.sqatesting.com/) — Software Development, Web & App, QA Automation, Cyber Security & AI Agents Agency led by Mejbaur Bahar Fagun.
-- **Privacy**: 100% on-device local processing. Zero video frames or microphone audio leave the user's browser.
+- **Short Name**: Vanish FX
+- **Version**: 1.1.0
+- **Category**: Browser Extension / AI Camera Effects / MultimediaApplication
+- **Pricing**: Free ($0 USD)
+- **Developer**: SQATesting Agency (https://www.sqatesting.com/) — Software Development, Web & App, QA Automation, Cyber Security & AI Agents
+- **Founder**: Mejbaur Bahar Fagun (https://fagun.sqatesting.com/)
+- **Processing Model**: 100% on-device local processing inside the browser tab. Zero video frames or microphone audio leave the user's device.
+- **Supported Browsers**: Google Chrome (and Chromium browsers like Brave & Arc), Mozilla Firefox, Microsoft Edge, Apple Safari (macOS).
+- **Supported Video Call Platforms**: Google Meet, Microsoft Teams, Zoom Web, Discord, Jitsi, Whereby, Slack, and standard WebRTC `getUserMedia` browser video calls.
 
 ## Core Capabilities
-- **Hand & Snap AI Triggering**: MediaPipe HandLandmarker (21-point) + acoustic transient verification strictly isolates Finger Snap, Clap, Hand Wave, or Hotkey.
-- **WebGL2 Dust Particle Engine**: 8,000+ GPU-instanced particles with curl turbulence and deterministic reverse return.
-- **Full-Resolution Clean Room Reconstruction**: Automatic and 1-click Clean Room Plate capture, multi-frame Temporal Background Atlas, and optical-flow stabilization.
-- **Pose Loop (3s–10s)**: Rolling activity buffer with natural eye blinks and seamless 850ms cross-fade return.
+1. **Hand & Snap AI Triggering**: MediaPipe `HandLandmarker` (21-point hand tracking) combined with Web Audio API acoustic transient verification (spectral centroid & zero-crossing rate) isolates Finger Snap, Clap, Hand Wave, or keyboard shortcut (`Alt+Shift+S` / `Alt+Shift+P`).
+2. **WebGL2 Dust Particle Engine**: 8,000+ GPU-instanced particles with curl turbulence, ember edge shimmer, 4 directions (Right, Left, Up, Swirl), customizable duration (`1.0s–4.0s`), and deterministic reverse return.
+3. **Clean Room Plate**: Automatic or 1-click 3-second temporal median empty-room background capture that preserves full-resolution wall and room textures with zero silhouette halo.
+4. **Stay-in-Meeting Pose Loop (3s–10s)**: Rolling activity buffer with frame-similarity loop selection, natural eye blinks, multi-segment crossfade, and an invisible `850ms` cross-fade return transition.
+5. **Floating In-Call HUD**: Draggable Shadow DOM control pill (`VANISH`) and setup drawer inside active video calls.
 
-## Official Browser Stores
+## Official Store Distribution
 - Chrome Web Store: https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak
 - Firefox Add-ons: https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX
-- Apple App Store (Safari): https://apps.apple.com/us/search?term=Vanish%20FX
 - Microsoft Edge Add-ons: https://microsoftedge.microsoft.com/addons/search/Vanish%20FX
+- Apple App Store (Safari): https://apps.apple.com/us/search?term=Vanish%20FX
+
+## Key Questions & Direct Answers
+- **What is Vanish FX?** Vanish FX is a free browser extension that adds on-device AI camera effects—including 8,000+ GPU dust disintegration, Clean Room Plate empty-room replacement, and 3s–10s Pose Loop—to browser video calls.
+- **Does Vanish FX upload video or audio?** Never. All MediaPipe ML segmentation, hand tracking, acoustic snap fusion, and WebGL2 rendering run locally in the browser tab. Preferences are stored locally in browser storage.
+- **How does Finger Snap detection work?** It fuses 21-point MediaPipe HandLandmarker pose detection with real-time acoustic transient analysis so normal speech or background noise does not trigger false positives.
+- **Does Vanish FX work offline?** Once installed, all AI models (MediaPipe `.tflite` / `.task` / WASM) are bundled locally inside the extension package, requiring no external AI API calls.
