@@ -144,10 +144,9 @@ chrome.runtime.onConnect.addListener((port) => {
         : 'Reply in the exact same language as the question.';
 
     const sysPrompt =
-      'You are a private real-time meeting copilot. The user is in a live video call and was just asked a question. ' +
-      'Give a crisp, accurate, ready-to-speak answer in 2-4 short sentences or bullet points. No fluff or meta-commentary. ' +
+      'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2 short bullet points (max 35 words total, zero intro, no thinking). ' +
       langRule +
-      (copilotRole ? ` User context/role: ${copilotRole}` : '');
+      (copilotRole ? ` Role: ${copilotRole}` : '');
 
     if (aiProvider === 'chatgpt_web') {
       try {
@@ -185,8 +184,8 @@ chrome.runtime.onConnect.addListener((port) => {
         body: JSON.stringify({
           model: 'gpt-4o-mini',
           stream: true,
-          temperature: 0.3,
-          max_tokens: 180,
+          temperature: 0.2,
+          max_tokens: 110,
           messages: [
             { role: 'system', content: sysPrompt },
             { role: 'user', content: msg.question },

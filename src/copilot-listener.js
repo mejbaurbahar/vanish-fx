@@ -44,7 +44,7 @@
 
     start() {
       if (!this.pollTimer) {
-        this.pollTimer = setInterval(() => this._scanCaptions(), 450);
+        this.pollTimer = setInterval(() => this._scanCaptions(), 250);
       }
       this._startSpeechFallback();
     }
@@ -107,7 +107,7 @@
       clearTimeout(this.settleTimer);
       this.settleTimer = setTimeout(() => {
         this._submitQuestion(candidate);
-      }, 750);
+      }, 350);
     }
 
     _submitQuestion(q) {
