@@ -260,7 +260,18 @@
           backdrop-filter: blur(12px);
         }
         .copilot-card.open { display: flex; }
-        .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; }
+        .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; }
+        .copilot-head:active { cursor: grabbing; }
+        .copilot-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+        .copilot-chip { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; cursor: pointer; }
+        .copilot-chip:hover { border-color: #38bdf8; color: #38bdf8; }
+        .d-head { display: flex; justify-content: space-between; align-items: center; cursor: grab; touch-action: none; user-select: none; }
+        .d-head:active { cursor: grabbing; }
+        .drag {
+          cursor: grab; display: flex; align-items: center; gap: 6px;
+          padding: 2px 6px 2px 2px; font-weight: 800; font-size: 11.5px; color: #0b0b12;
+          touch-action: none; user-select: none;
+        }
         .copilot-q { font-size: 11.5px; color: #cbd5e1; font-weight: 600; border-left: 2px solid #c7fb03; padding-left: 8px; }
         .copilot-a { font-size: 12.5px; line-height: 1.45; color: #ffffff; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
         .copilot-ask-row { display: flex; gap: 6px; }
@@ -277,12 +288,15 @@
       </style>
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
-          <div class="copilot-head">
-            <span>🤖 PRIVATE AI ANSWER</span>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button type="button" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;">📸 Screen AI</button>
-              <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
-            </div>
+          <div class="copilot-head" id="copilotDragHead" title="Drag AI card">
+            <span>🤖 PRIVATE AI ANSWER <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small></span>
+            <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+          </div>
+          <div class="copilot-actions">
+            <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to say next">💡 Answer</button>
+            <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
+            <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
+            <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
           </div>
           <div class="copilot-q" id="copilotQ">Listening for questions...</div>
           <div class="copilot-a" id="copilotA"></div>
@@ -533,6 +547,31 @@
     q('hudCopilotBtn').addEventListener('click', () => q('copilotCard').classList.toggle('open'));
     q('copilotClose').addEventListener('click', () => q('copilotCard').classList.remove('open'));
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
+    q('copilotSuggestBtn').addEventListener('click', () => {
+      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
+      const prompt = tx
+        ? `Based on this live meeting transcript, what should I say right now?\n\n${tx.slice(-1800)}`
+        : (lastCopilotQuestion || 'Give me a concise, confident meeting status update I can say right now.');
+      askCopilot(prompt, 'ASK');
+    });
+    q('copilotNotesBtn').addEventListener('click', () => {
+      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
+      if (!tx) {
+        q('copilotCard').classList.add('open');
+        q('copilotQ').textContent = '📝 Meeting Notes';
+        q('copilotA').textContent = '⚠️ No live transcript captured yet. Enable Private AI Answer (Auto) during the call or ask a question first.';
+        return;
+      }
+      askCopilot(tx.slice(-6000), 'ASK_NOTES');
+    });
+    q('copilotCopyBtn').addEventListener('click', () => {
+      const txt = (q('copilotA').textContent || '').trim();
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(() => {
+        q('copilotCopyBtn').textContent = '✓ Copied';
+        setTimeout(() => { q('copilotCopyBtn').textContent = '📋 Copy'; }, 1400);
+      }).catch(() => {});
+    });
     q('copilotForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const val = (q('copilotManualInput').value || '').trim();
@@ -621,28 +660,66 @@
       });
     });
 
-    const handle = q('dragHandle');
-    let dragging = false, startX = 0, startY = 0, origLeft = 20, origTop = 0;
-    handle.addEventListener('mousedown', (e) => {
+    function clampHostPos(nx, ny) {
+      const rect = hostEl.getBoundingClientRect();
+      const maxX = Math.max(8, window.innerWidth - Math.max(rect.width, 160) - 8);
+      const maxY = Math.max(8, window.innerHeight - Math.max(rect.height, 48) - 8);
+      return {
+        x: Math.max(8, Math.min(maxX, nx)),
+        y: Math.max(8, Math.min(maxY, ny)),
+      };
+    }
+
+    let dragging = false, activePointerId = null, startX = 0, startY = 0, origLeft = 20, origTop = 0;
+    function startDrag(e) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (e.target && e.target.closest('button, input, select, a, label')) return;
       dragging = true;
+      activePointerId = e.pointerId;
       const rect = hostEl.getBoundingClientRect();
       origLeft = rect.left;
       origTop = rect.top;
       startX = e.clientX;
       startY = e.clientY;
       hostEl.style.bottom = 'auto';
+      hostEl.style.right = 'auto';
       hostEl.style.left = `${origLeft}px`;
       hostEl.style.top = `${origTop}px`;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
       e.preventDefault();
-    });
-    window.addEventListener('mousemove', (e) => {
+    }
+    function moveDrag(e) {
+      if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      const pos = clampHostPos(origLeft + (e.clientX - startX), origTop + (e.clientY - startY));
+      hostEl.style.left = `${pos.x}px`;
+      hostEl.style.top = `${pos.y}px`;
+    }
+    function endDrag(e) {
       if (!dragging) return;
-      const nx = Math.max(8, Math.min(window.innerWidth - 160, origLeft + (e.clientX - startX)));
-      const ny = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
-      hostEl.style.left = `${nx}px`;
-      hostEl.style.top = `${ny}px`;
+      dragging = false;
+      try { if (e && e.currentTarget && activePointerId !== null) e.currentTarget.releasePointerCapture(activePointerId); } catch (_) {}
+      activePointerId = null;
+    }
+
+    const dragTargets = [
+      q('dragHandle'),
+      shadow.querySelector('.pill'),
+      shadow.querySelector('.d-head'),
+      q('copilotDragHead'),
+    ].filter(Boolean);
+    for (const el of dragTargets) {
+      el.addEventListener('pointerdown', startDrag);
+      el.addEventListener('pointermove', moveDrag);
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+    }
+    window.addEventListener('resize', () => {
+      if (!hostEl || hostEl.style.bottom !== 'auto') return;
+      const rect = hostEl.getBoundingClientRect();
+      const pos = clampHostPos(rect.left, rect.top);
+      hostEl.style.left = `${pos.x}px`;
+      hostEl.style.top = `${pos.y}px`;
     });
-    window.addEventListener('mouseup', () => { dragging = false; });
   }
 
   function hydrateUI() {
@@ -760,7 +837,13 @@
 
   function syncCopilotListener() {
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
-      copilotListener = new window.__VanishCopilotListener((qText) => askCopilot(qText));
+      copilotListener = new window.__VanishCopilotListener(
+        (qText) => askCopilot(qText),
+        (lines) => {
+          const badge = shadow && shadow.getElementById('copilotTranscriptCount');
+          if (badge) badge.textContent = `🎙️ ${lines.length}`;
+        }
+      );
     }
     if (copilotListener) {
       copilotListener.configure({
@@ -780,7 +863,12 @@
     lastCopilotQuestion = question;
     card.classList.add('open');
     if (swBtn) swBtn.style.display = 'none';
-    qEl.textContent = msgType === 'ASK_SCREEN' ? '📸 Screen AI Analysis' : `Q: ${question}`;
+    qEl.textContent =
+      msgType === 'ASK_SCREEN'
+        ? '📸 Screen AI Analysis'
+        : msgType === 'ASK_NOTES'
+          ? '📝 Bot-Free Meeting Notes'
+          : `Q: ${question}`;
 
     if (!hasActiveApiKey()) {
       aEl.textContent = '⚠️ API key required. Add your OpenAI (ChatGPT), Gemini, or Grok API key in ⚙ Settings.';

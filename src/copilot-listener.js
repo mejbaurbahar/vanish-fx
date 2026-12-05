@@ -10,17 +10,40 @@
     /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|explain|describe|walk me through|what's|how's|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
   class MeetingCopilotListener {
-    constructor(onQuestion) {
+    constructor(onQuestion, onTranscript) {
       this.onQuestion = onQuestion;
+      this.onTranscript = onTranscript;
       this.enabled = false;
       this.canAsk = false;
       this.listenLang = 'auto';
       this.lastSeenText = '';
       this.lastAskedText = '';
       this.lastAskedAt = 0;
+      this.transcript = [];
       this.settleTimer = null;
       this.pollTimer = null;
       this.recognition = null;
+    }
+
+    _recordLine(text) {
+      const clean = (text || '').trim().replace(/\s+/g, ' ');
+      if (clean.length < 4 || SYSTEM_NOISE_RE.test(clean)) return;
+      const prev = this.transcript[this.transcript.length - 1];
+      if (prev && prev.text === clean) return;
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (prev && clean.startsWith(prev.text)) {
+        prev.text = clean;
+      } else {
+        this.transcript.push({ time: stamp, text: clean });
+        if (this.transcript.length > 120) this.transcript.shift();
+      }
+      if (typeof this.onTranscript === 'function') {
+        this.onTranscript(this.transcript);
+      }
+    }
+
+    getTranscriptText() {
+      return this.transcript.map((e) => `[${e.time}] ${e.text}`).join('\n');
     }
 
     configure({ enabled, canAsk, listenLang }) {
@@ -105,6 +128,7 @@
       // Take the last sentence/clause from rolling captions (supports ., ?, !, ؟, ？, ।)
       const parts = raw.split(/(?<=[.?!؟？।])\s+/);
       const candidate = (parts[parts.length - 1] || raw).trim();
+      this._recordLine(candidate);
       if (!this._isQuestion(candidate)) return;
 
       clearTimeout(this.settleTimer);
@@ -139,6 +163,7 @@
           const res = ev.results[ev.results.length - 1];
           if (!res || !res.isFinal) return;
           const transcript = (res[0] && res.transcript ? res.transcript : (res[0] && res[0].transcript) || '').trim();
+          this._recordLine(transcript);
           if (this._isQuestion(transcript)) {
             this._submitQuestion(transcript);
           }

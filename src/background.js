@@ -115,8 +115,8 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 
   port.onMessage.addListener(async (msg) => {
-    if (!msg || (msg.type !== 'ASK' && msg.type !== 'ASK_SCREEN')) return;
-    if (msg.type === 'ASK' && !msg.question) return;
+    if (!msg || (msg.type !== 'ASK' && msg.type !== 'ASK_SCREEN' && msg.type !== 'ASK_NOTES')) return;
+    if ((msg.type === 'ASK' || msg.type === 'ASK_NOTES') && !msg.question) return;
     if (activeController) {
       try { activeController.abort(); } catch (_) {}
     }
@@ -154,6 +154,7 @@ chrome.runtime.onConnect.addListener((port) => {
         : 'Reply in the exact same language as the question.';
 
     const isScreen = msg.type === 'ASK_SCREEN';
+    const isNotes = msg.type === 'ASK_NOTES';
     let screenBase64 = '';
     if (isScreen) {
       const senderTabId = port.sender && port.sender.tab ? port.sender.tab.id : null;
@@ -177,9 +178,11 @@ chrome.runtime.onConnect.addListener((port) => {
 
     const sysPrompt = isScreen
       ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3 short bullets. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
-      : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2 short bullet points (max 35 words total, zero intro, no thinking). ' +
-        langRule +
-        (copilotRole ? ` Role: ${copilotRole}` : '');
+      : isNotes
+        ? `Bot-free meeting note taker. From the meeting transcript, write crisp notes with 3 short sections: Summary, Action Items, and Follow-Up Email Draft. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+        : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2 short bullet points (max 35 words total, zero intro, no thinking). ' +
+          langRule +
+          (copilotRole ? ` Role: ${copilotRole}` : '');
 
     if (provider === 'gemini') {
       const gKey = activeKey;
@@ -196,7 +199,7 @@ chrome.runtime.onConnect.addListener((port) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts }],
-              generationConfig: { temperature: 0.25, maxOutputTokens: 220 },
+              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 380 : 220 },
             }),
           }
         );
@@ -250,7 +253,7 @@ chrome.runtime.onConnect.addListener((port) => {
           model,
           stream: true,
           temperature: 0.2,
-          max_tokens: isScreen ? 220 : 110,
+          max_tokens: isNotes ? 380 : isScreen ? 220 : 110,
           messages: [
             { role: 'system', content: sysPrompt },
             isScreen
