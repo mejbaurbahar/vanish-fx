@@ -205,6 +205,8 @@
             <label class="lbl" for="aiProvider">AI Engine</label>
             <select id="aiProvider" class="select">
               <option value="chatgpt_web">Free ChatGPT</option>
+              <option value="gemini">Gemini (Free Tier)</option>
+              <option value="ollama">Ollama (Local Free)</option>
               <option value="openai_api">OpenAI API Key</option>
             </select>
           </div>
@@ -251,6 +253,19 @@
             <button type="button" id="testApiKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
           </div>
           <input type="password" id="openaiApiKey" class="select" placeholder="sk-... (stored locally only)" style="width:100%;" />
+
+          <div class="control-head" id="geminiKeyHead" style="display:none;">
+            <label for="geminiApiKey">Gemini API Key (Free)</label>
+            <button type="button" id="testGeminiKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
+          </div>
+          <input type="password" id="geminiApiKey" class="select" placeholder="AIza... (aistudio.google.com)" style="width:100%;display:none;" />
+
+          <div class="control-head" id="ollamaHead" style="display:none;">
+            <label for="ollamaModel">Ollama Model (Localhost)</label>
+            <button type="button" id="testOllamaBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Check Local</button>
+          </div>
+          <input type="text" id="ollamaModel" class="select" placeholder="llama3.2 / qwen2.5 / llava" style="width:100%;display:none;" />
+
           <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
           <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your logged-in chatgpt.com (Free)</div>
         </div>

@@ -15,8 +15,12 @@
     "tabs"
   ],
   "host_permissions": [
+    "<all_urls>",
     "https://api.openai.com/*",
-    "https://chatgpt.com/*"
+    "https://chatgpt.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "http://localhost:11434/*",
+    "http://127.0.0.1:11434/*"
   ],
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -60,6 +64,20 @@
         "mac": "Alt+Shift+P"
       },
       "description": "Start / Stop Presence Pose Loop"
+    },
+    "toggle-hud": {
+      "suggested_key": {
+        "default": "Alt+Shift+H",
+        "mac": "Alt+Shift+H"
+      },
+      "description": "Stealth Hide / Show Floating HUD"
+    },
+    "screen-ai": {
+      "suggested_key": {
+        "default": "Alt+Shift+C",
+        "mac": "Alt+Shift+C"
+      },
+      "description": "Capture Screen & Ask AI Copilot"
     }
   },
   "content_scripts": [

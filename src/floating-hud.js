@@ -36,6 +36,9 @@
     listenLang: 'auto',
     answerLang: 'auto',
     openaiApiKey: '',
+    geminiApiKey: '',
+    ollamaUrl: 'http://localhost:11434',
+    ollamaModel: 'llama3.2',
     copilotRole: '',
   };
 
@@ -44,6 +47,7 @@
   let pipWin = null;
   let isMounted = false;
   let isScreenSharing = false;
+  let isStealthHidden = false;
   let currentCfg = Object.assign({}, DEFAULT_SETTINGS);
   let latestState = {
     state: 'idle',
@@ -269,7 +273,10 @@
         <div class="copilot-card" id="copilotCard">
           <div class="copilot-head">
             <span>🤖 PRIVATE AI ANSWER</span>
-            <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button type="button" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="background:#1e293b;color:#38bdf8;border:1px solid #334155;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;">📸 Screen AI</button>
+              <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+            </div>
           </div>
           <div class="copilot-q" id="copilotQ">Listening for questions...</div>
           <div class="copilot-a" id="copilotA"></div>
@@ -406,6 +413,8 @@
                     <span class="lbl">AI Engine</span>
                     <select id="hudAiProvider">
                       <option value="chatgpt_web">Free ChatGPT</option>
+                      <option value="gemini">Gemini (Free Tier)</option>
+                      <option value="ollama">Ollama (Local Free)</option>
                       <option value="openai_api">OpenAI API Key</option>
                     </select>
                   </div>
@@ -445,6 +454,14 @@
                 <div class="key-row" id="hudApiKeyRow">
                   <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
                   <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
+                </div>
+                <div class="key-row" id="hudGeminiKeyRow" style="display:none;">
+                  <input type="password" id="hudGeminiKey" placeholder="AIza... Gemini API Key" />
+                  <button type="button" class="key-btn" id="hudTestGeminiBtn">Test</button>
+                </div>
+                <div class="key-row" id="hudOllamaRow" style="display:none;">
+                  <input type="text" id="hudOllamaModel" placeholder="llama3.2" />
+                  <button type="button" class="key-btn" id="hudTestOllamaBtn">Check</button>
                 </div>
                 <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
                 <div class="lbl" id="hudKeyStatus">Uses your logged-in chatgpt.com (Free)</div>
@@ -510,6 +527,7 @@
 
     q('hudCopilotBtn').addEventListener('click', () => q('copilotCard').classList.toggle('open'));
     q('copilotClose').addEventListener('click', () => q('copilotCard').classList.remove('open'));
+    q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const val = (q('copilotManualInput').value || '').trim();
@@ -535,12 +553,33 @@
       savePatch({ openaiApiKey: e.target.value.trim() });
       syncCopilotListener();
     });
+    q('hudGeminiKey').addEventListener('input', (e) => {
+      savePatch({ geminiApiKey: e.target.value.trim() });
+      syncCopilotListener();
+    });
+    q('hudOllamaModel').addEventListener('input', (e) => savePatch({ ollamaModel: e.target.value.trim() || 'llama3.2' }));
     q('hudCopilotRole').addEventListener('input', (e) => savePatch({ copilotRole: e.target.value }));
     q('hudTestKeyBtn').addEventListener('click', () => {
       const key = (q('hudOpenaiKey').value || '').trim();
-      q('hudKeyStatus').textContent = 'Checking key...';
+      q('hudKeyStatus').textContent = 'Checking OpenAI key...';
       chrome.runtime.sendMessage({ type: 'VALIDATE_OPENAI_KEY', apiKey: key }, (res) => {
         q('hudKeyStatus').textContent = res && res.ok ? '✓ Valid OpenAI API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+      });
+    });
+    q('hudTestGeminiBtn').addEventListener('click', () => {
+      const key = (q('hudGeminiKey').value || '').trim();
+      q('hudKeyStatus').textContent = 'Checking Gemini key...';
+      chrome.runtime.sendMessage({ type: 'VALIDATE_GEMINI_KEY', apiKey: key }, (res) => {
+        q('hudKeyStatus').textContent = res && res.ok ? '✓ Valid Gemini API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+      });
+    });
+    q('hudTestOllamaBtn').addEventListener('click', () => {
+      q('hudKeyStatus').textContent = 'Checking localhost:11434...';
+      chrome.runtime.sendMessage({ type: 'CHECK_OLLAMA', url: currentCfg.ollamaUrl || 'http://localhost:11434' }, (res) => {
+        q('hudKeyStatus').textContent =
+          res && res.ok
+            ? `✓ Ollama online (${res.models.slice(0, 3).join(', ') || 'no models'})`
+            : `✕ ${(res && res.error) || 'Offline'}`;
       });
     });
 
@@ -621,15 +660,24 @@
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
     q('hudCopilotEnabled').checked = Boolean(currentCfg.aiCopilotEnabled);
-    q('hudAiProvider').value = currentCfg.aiProvider || 'chatgpt_web';
+    const prov = currentCfg.aiProvider || 'chatgpt_web';
+    q('hudAiProvider').value = prov;
     q('hudAnswerLang').value = currentCfg.answerLang || 'auto';
     q('hudListenLang').value = currentCfg.listenLang || 'auto';
-    q('hudApiKeyRow').style.display = q('hudAiProvider').value === 'openai_api' ? 'flex' : 'none';
+    q('hudApiKeyRow').style.display = prov === 'openai_api' ? 'flex' : 'none';
+    q('hudGeminiKeyRow').style.display = prov === 'gemini' ? 'flex' : 'none';
+    q('hudOllamaRow').style.display = prov === 'ollama' ? 'flex' : 'none';
     q('hudKeyStatus').textContent =
-      q('hudAiProvider').value === 'openai_api'
+      prov === 'openai_api'
         ? 'Uses your OpenAI API key (GPT-4o-mini)'
-        : 'Uses your logged-in chatgpt.com (Free)';
+        : prov === 'gemini'
+          ? 'Uses Google Gemini 2.0 Flash (Free Tier + Vision)'
+          : prov === 'ollama'
+            ? '100% Local Offline Ollama (localhost:11434)'
+            : 'Uses your logged-in chatgpt.com (Free)';
     if (document.activeElement !== q('hudOpenaiKey')) q('hudOpenaiKey').value = currentCfg.openaiApiKey || '';
+    if (document.activeElement !== q('hudGeminiKey')) q('hudGeminiKey').value = currentCfg.geminiApiKey || '';
+    if (document.activeElement !== q('hudOllamaModel')) q('hudOllamaModel').value = currentCfg.ollamaModel || 'llama3.2';
     if (document.activeElement !== q('hudCopilotRole')) q('hudCopilotRole').value = currentCfg.copilotRole || '';
     syncCopilotListener();
 
@@ -705,7 +753,11 @@
     }
     if (copilotListener) {
       const provider = currentCfg.aiProvider || 'chatgpt_web';
-      const canAsk = provider === 'chatgpt_web' || Boolean((currentCfg.openaiApiKey || '').trim());
+      const canAsk =
+        provider === 'chatgpt_web' ||
+        provider === 'ollama' ||
+        (provider === 'gemini' && Boolean((currentCfg.geminiApiKey || '').trim())) ||
+        (provider === 'openai_api' && Boolean((currentCfg.openaiApiKey || '').trim()));
       copilotListener.configure({
         enabled: Boolean(currentCfg.aiCopilotEnabled) && isMeetingSite(),
         canAsk,
@@ -714,7 +766,7 @@
     }
   }
 
-  function askCopilot(question) {
+  function askCopilot(question, msgType = 'ASK') {
     if (!shadow) return;
     const qEl = shadow.getElementById('copilotQ');
     const aEl = shadow.getElementById('copilotA');
@@ -723,7 +775,7 @@
     lastCopilotQuestion = question;
     card.classList.add('open');
     if (swBtn) swBtn.style.display = 'none';
-    qEl.textContent = `Q: ${question}`;
+    qEl.textContent = msgType === 'ASK_SCREEN' ? '📸 Screen AI Analysis' : `Q: ${question}`;
     aEl.textContent = 'Thinking...';
 
     if (pipWin && !pipWin.closed) {
@@ -758,7 +810,7 @@
         }
       }
     });
-    copilotPort.postMessage({ type: 'ASK', question });
+    copilotPort.postMessage({ type: msgType, question });
   }
 
   function syncPipState() {
@@ -830,8 +882,19 @@
         'button[aria-label*="Stop presenting" i], button[aria-label*="Stop sharing" i], button[aria-label*="Stop share" i]'
       )
     );
-    hostEl.style.display = isScreenSharing || domPresenting ? 'none' : '';
+    hostEl.style.display = isStealthHidden || isScreenSharing || domPresenting ? 'none' : '';
   }
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (!msg) return;
+    if (msg.type === 'TOGGLE_HUD_STEALTH') {
+      isStealthHidden = !isStealthHidden;
+      updateHudVisibility();
+    } else if (msg.type === 'TRIGGER_SCREEN_AI') {
+      if (!isMounted) mountHud();
+      askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN');
+    }
+  });
 
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || event.data.source !== 'SNAP_VANISH_MAIN') return;

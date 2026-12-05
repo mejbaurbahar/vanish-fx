@@ -20,6 +20,9 @@ const DEFAULT_SETTINGS = {
   listenLang: 'auto',
   answerLang: 'auto',
   openaiApiKey: '',
+  geminiApiKey: '',
+  ollamaUrl: 'http://localhost:11434',
+  ollamaModel: 'llama3.2',
   copilotRole: '',
 };
 
@@ -60,6 +63,12 @@ const els = {
   listenLang: document.getElementById('listenLang'),
   apiKeyHead: document.getElementById('apiKeyHead'),
   openaiApiKey: document.getElementById('openaiApiKey'),
+  geminiKeyHead: document.getElementById('geminiKeyHead'),
+  geminiApiKey: document.getElementById('geminiApiKey'),
+  testGeminiKeyBtn: document.getElementById('testGeminiKeyBtn'),
+  ollamaHead: document.getElementById('ollamaHead'),
+  ollamaModel: document.getElementById('ollamaModel'),
+  testOllamaBtn: document.getElementById('testOllamaBtn'),
   copilotRole: document.getElementById('copilotRole'),
   testApiKeyBtn: document.getElementById('testApiKeyBtn'),
   apiKeyStatus: document.getElementById('apiKeyStatus'),
@@ -133,6 +142,26 @@ function renderState(st) {
   }
 }
 
+function syncProviderUI(provider) {
+  const isApi = provider === 'openai_api';
+  const isGemini = provider === 'gemini';
+  const isOllama = provider === 'ollama';
+  els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
+  els.openaiApiKey.style.display = isApi ? 'block' : 'none';
+  els.geminiKeyHead.style.display = isGemini ? 'flex' : 'none';
+  els.geminiApiKey.style.display = isGemini ? 'block' : 'none';
+  els.ollamaHead.style.display = isOllama ? 'flex' : 'none';
+  els.ollamaModel.style.display = isOllama ? 'block' : 'none';
+
+  const statusMap = {
+    openai_api: 'Uses your OpenAI API key (GPT-4o-mini + Vision)',
+    gemini: 'Uses Google Gemini 2.0 Flash (Free Tier + Vision)',
+    ollama: '100% Private Localhost Ollama (Offline + Free)',
+    chatgpt_web: 'Uses your logged-in chatgpt.com (Free)',
+  };
+  els.apiKeyStatus.textContent = statusMap[provider] || statusMap.chatgpt_web;
+}
+
 chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.enabledToggle.checked = Boolean(cfg.enabled);
   els.triggerMode.value = cfg.triggerMode || 'snap';
@@ -154,14 +183,14 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.autoMuteToggle.checked = Boolean(cfg.autoMute);
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
   els.aiCopilotToggle.checked = Boolean(cfg.aiCopilotEnabled);
+
   els.aiProvider.value = cfg.aiProvider || 'chatgpt_web';
   els.answerLang.value = cfg.answerLang || 'auto';
   els.listenLang.value = cfg.listenLang || 'auto';
-  const isApi = els.aiProvider.value === 'openai_api';
-  els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
-  els.openaiApiKey.style.display = isApi ? 'block' : 'none';
-  els.apiKeyStatus.textContent = isApi ? 'Uses your OpenAI API key (GPT-4o-mini)' : 'Uses your logged-in chatgpt.com (Free)';
+  syncProviderUI(els.aiProvider.value);
   els.openaiApiKey.value = cfg.openaiApiKey || '';
+  els.geminiApiKey.value = cfg.geminiApiKey || '';
+  els.ollamaModel.value = cfg.ollamaModel || 'llama3.2';
   els.copilotRole.value = cfg.copilotRole || '';
 
   els.dirButtons.forEach((btn) => {
@@ -226,15 +255,14 @@ els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.
 els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfirm: els.audioConfirmToggle.checked }));
 els.aiCopilotToggle.addEventListener('change', () => saveSetting({ aiCopilotEnabled: els.aiCopilotToggle.checked }));
 els.aiProvider.addEventListener('change', () => {
-  const isApi = els.aiProvider.value === 'openai_api';
-  els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
-  els.openaiApiKey.style.display = isApi ? 'block' : 'none';
-  els.apiKeyStatus.textContent = isApi ? 'Uses your OpenAI API key (GPT-4o-mini)' : 'Uses your logged-in chatgpt.com (Free)';
+  syncProviderUI(els.aiProvider.value);
   saveSetting({ aiProvider: els.aiProvider.value });
 });
 els.answerLang.addEventListener('change', () => saveSetting({ answerLang: els.answerLang.value }));
 els.listenLang.addEventListener('change', () => saveSetting({ listenLang: els.listenLang.value }));
 els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
+els.geminiApiKey.addEventListener('input', () => saveSetting({ geminiApiKey: els.geminiApiKey.value.trim() }));
+els.ollamaModel.addEventListener('input', () => saveSetting({ ollamaModel: els.ollamaModel.value.trim() || 'llama3.2' }));
 els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -249,5 +277,25 @@ els.testApiKeyBtn.addEventListener('click', () => {
   els.apiKeyStatus.textContent = 'Checking key...';
   chrome.runtime.sendMessage({ type: 'VALIDATE_OPENAI_KEY', apiKey: key }, (res) => {
     els.apiKeyStatus.textContent = res && res.ok ? '✓ Valid OpenAI API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+  });
+});
+
+els.testGeminiKeyBtn.addEventListener('click', () => {
+  const key = (els.geminiApiKey.value || '').trim();
+  els.apiKeyStatus.textContent = 'Checking Gemini key...';
+  chrome.runtime.sendMessage({ type: 'VALIDATE_GEMINI_KEY', apiKey: key }, (res) => {
+    els.apiKeyStatus.textContent = res && res.ok ? '✓ Valid Gemini API key' : `✕ ${(res && res.error) || 'Invalid key'}`;
+  });
+});
+
+els.testOllamaBtn.addEventListener('click', () => {
+  els.apiKeyStatus.textContent = 'Checking local Ollama...';
+  chrome.runtime.sendMessage({ type: 'CHECK_OLLAMA' }, (res) => {
+    if (res && res.ok) {
+      const models = (res.models || []).slice(0, 3).join(', ') || 'none pulled';
+      els.apiKeyStatus.textContent = `✓ Ollama running (${models})`;
+    } else {
+      els.apiKeyStatus.textContent = `✕ ${(res && res.error) || 'Ollama offline'}`;
+    }
   });
 });
