@@ -1,19 +1,33 @@
-User-agent: *
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
+User-agent: GPTBot
+Disallow: /
 
 User-agent: ChatGPT-User
-Allow: /
+Disallow: /
 
-User-agent: PerplexityBot
-Allow: /
+User-agent: OAI-SearchBot
+Disallow: /
 
 User-agent: ClaudeBot
-Allow: /
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
 
 User-agent: Google-Extended
-Allow: /
+Disallow: /
 
-Sitemap: https://vanish.sqatesting.com/sitemap.xml
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: PerplexityBot
+Disallow: /
+
+User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: *
+Disallow: /src/
+Disallow: /scripts/

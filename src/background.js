@@ -55,7 +55,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   }
 });
 
-// Validate user's OpenAI / Gemini API key or local Ollama server from popup/HUD settings
+// Validate user's OpenAI / Gemini API key from popup/HUD settings
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg) return;
   if (msg.type === 'VALIDATE_OPENAI_KEY') {
@@ -94,22 +94,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         }
       })
       .catch((err) => sendResponse({ ok: false, error: String(err) }));
-    return true;
-  }
-
-  if (msg.type === 'CHECK_OLLAMA') {
-    const base = ((msg.url || 'http://localhost:11434').trim()).replace(/\/+$/, '');
-    fetch(`${base}/api/tags`)
-      .then(async (res) => {
-        if (!res.ok) {
-          sendResponse({ ok: false, error: `HTTP ${res.status}` });
-          return;
-        }
-        const data = await res.json().catch(() => ({}));
-        const models = Array.isArray(data.models) ? data.models.map((m) => m.name) : [];
-        sendResponse({ ok: true, models });
-      })
-      .catch(() => sendResponse({ ok: false, error: 'Ollama not running on localhost:11434' }));
     return true;
   }
 });
@@ -177,13 +161,11 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     activeController = new AbortController();
 
-    const { aiProvider, openaiApiKey, geminiApiKey, ollamaUrl, ollamaModel, copilotRole, answerLang } =
+    const { aiProvider, openaiApiKey, geminiApiKey, copilotRole, answerLang } =
       await chrome.storage.local.get({
         aiProvider: 'chatgpt_web',
         openaiApiKey: '',
         geminiApiKey: '',
-        ollamaUrl: 'http://localhost:11434',
-        ollamaModel: 'llama3.2',
         copilotRole: '',
         answerLang: 'auto',
       });
@@ -220,61 +202,6 @@ chrome.runtime.onConnect.addListener((port) => {
       : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2 short bullet points (max 35 words total, zero intro, no thinking). ' +
         langRule +
         (copilotRole ? ` Role: ${copilotRole}` : '');
-
-    if (aiProvider === 'ollama') {
-      const base = (ollamaUrl || 'http://localhost:11434').trim().replace(/\/+$/, '');
-      const model = (ollamaModel || 'llama3.2').trim();
-      try {
-        const userMsg = isScreen
-          ? { role: 'user', content: msg.question || 'Analyze this screen and provide the solution.', images: [screenBase64] }
-          : { role: 'user', content: msg.question };
-        const res = await fetch(`${base}/api/chat`, {
-          method: 'POST',
-          signal: activeController.signal,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model,
-            stream: true,
-            messages: [{ role: 'system', content: sysPrompt }, userMsg],
-          }),
-        });
-        if (!res.ok) {
-          const hint = res.status === 403
-            ? 'Ollama blocked extension origin (HTTP 403). Restart Ollama with: OLLAMA_ORIGINS="*" ollama serve'
-            : `Ollama HTTP ${res.status}. Is Ollama running with ${model}?`;
-          port.postMessage({ type: 'ERROR', error: hint, canSwitchFree: true });
-          return;
-        }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = '';
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split('\n');
-          buf = lines.pop() || '';
-          for (const line of lines) {
-            if (!line.trim()) continue;
-            try {
-              const obj = JSON.parse(line);
-              if (obj.message && obj.message.content) {
-                port.postMessage({ type: 'DELTA', text: obj.message.content });
-              }
-              if (obj.done) {
-                port.postMessage({ type: 'DONE' });
-                return;
-              }
-            } catch (_) {}
-          }
-        }
-        port.postMessage({ type: 'DONE' });
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        port.postMessage({ type: 'ERROR', error: 'Ollama not reachable on localhost:11434. Start Ollama or switch to Free ChatGPT.', canSwitchFree: true });
-      }
-      return;
-    }
 
     if (aiProvider === 'gemini') {
       const gKey = (geminiApiKey || '').trim();
@@ -334,7 +261,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
     if (aiProvider === 'chatgpt_web') {
       if (isScreen) {
-        port.postMessage({ type: 'ERROR', error: 'Screen AI Vision requires Gemini API, OpenAI API, or local Ollama Vision.' });
+        port.postMessage({ type: 'ERROR', error: 'Screen AI Vision requires Gemini API or OpenAI API.' });
         return;
       }
       try {

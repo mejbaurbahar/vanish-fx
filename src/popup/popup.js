@@ -21,8 +21,6 @@ const DEFAULT_SETTINGS = {
   answerLang: 'auto',
   openaiApiKey: '',
   geminiApiKey: '',
-  ollamaUrl: 'http://localhost:11434',
-  ollamaModel: 'llama3.2',
   copilotRole: '',
 };
 
@@ -66,9 +64,6 @@ const els = {
   geminiKeyHead: document.getElementById('geminiKeyHead'),
   geminiApiKey: document.getElementById('geminiApiKey'),
   testGeminiKeyBtn: document.getElementById('testGeminiKeyBtn'),
-  ollamaHead: document.getElementById('ollamaHead'),
-  ollamaModel: document.getElementById('ollamaModel'),
-  testOllamaBtn: document.getElementById('testOllamaBtn'),
   copilotRole: document.getElementById('copilotRole'),
   testApiKeyBtn: document.getElementById('testApiKeyBtn'),
   apiKeyStatus: document.getElementById('apiKeyStatus'),
@@ -145,18 +140,14 @@ function renderState(st) {
 function syncProviderUI(provider) {
   const isApi = provider === 'openai_api';
   const isGemini = provider === 'gemini';
-  const isOllama = provider === 'ollama';
   els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
   els.openaiApiKey.style.display = isApi ? 'block' : 'none';
   els.geminiKeyHead.style.display = isGemini ? 'flex' : 'none';
   els.geminiApiKey.style.display = isGemini ? 'block' : 'none';
-  els.ollamaHead.style.display = isOllama ? 'flex' : 'none';
-  els.ollamaModel.style.display = isOllama ? 'block' : 'none';
 
   const statusMap = {
     openai_api: 'Uses your OpenAI API key (GPT-4o-mini + Vision)',
     gemini: 'Uses Google Gemini 2.0 Flash (Free Tier + Vision)',
-    ollama: '100% Private Localhost Ollama (Offline + Free)',
     chatgpt_web: 'Uses your logged-in chatgpt.com (Free)',
   };
   els.apiKeyStatus.textContent = statusMap[provider] || statusMap.chatgpt_web;
@@ -184,13 +175,12 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
   els.aiCopilotToggle.checked = Boolean(cfg.aiCopilotEnabled);
 
-  els.aiProvider.value = cfg.aiProvider || 'chatgpt_web';
+  els.aiProvider.value = cfg.aiProvider === 'openai_api' || cfg.aiProvider === 'gemini' ? cfg.aiProvider : 'chatgpt_web';
   els.answerLang.value = cfg.answerLang || 'auto';
   els.listenLang.value = cfg.listenLang || 'auto';
   syncProviderUI(els.aiProvider.value);
   els.openaiApiKey.value = cfg.openaiApiKey || '';
   els.geminiApiKey.value = cfg.geminiApiKey || '';
-  els.ollamaModel.value = cfg.ollamaModel || 'llama3.2';
   els.copilotRole.value = cfg.copilotRole || '';
 
   els.dirButtons.forEach((btn) => {
@@ -262,7 +252,6 @@ els.answerLang.addEventListener('change', () => saveSetting({ answerLang: els.an
 els.listenLang.addEventListener('change', () => saveSetting({ listenLang: els.listenLang.value }));
 els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
 els.geminiApiKey.addEventListener('input', () => saveSetting({ geminiApiKey: els.geminiApiKey.value.trim() }));
-els.ollamaModel.addEventListener('input', () => saveSetting({ ollamaModel: els.ollamaModel.value.trim() || 'llama3.2' }));
 els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -288,14 +277,15 @@ els.testGeminiKeyBtn.addEventListener('click', () => {
   });
 });
 
-els.testOllamaBtn.addEventListener('click', () => {
-  els.apiKeyStatus.textContent = 'Checking local Ollama...';
-  chrome.runtime.sendMessage({ type: 'CHECK_OLLAMA' }, (res) => {
-    if (res && res.ok) {
-      const models = (res.models || []).slice(0, 3).join(', ') || 'none pulled';
-      els.apiKeyStatus.textContent = `✓ Ollama running (${models})`;
-    } else {
-      els.apiKeyStatus.textContent = `✕ ${(res && res.error) || 'Ollama offline'}`;
-    }
-  });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('keydown', (e) => {
+  const k = (e.key || '').toUpperCase();
+  if (
+    k === 'F12' ||
+    ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'I' || k === 'J' || k === 'C')) ||
+    ((e.ctrlKey || e.metaKey) && k === 'U')
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
 });
