@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vanish FX – AI Camera Effects",
   "short_name": "Vanish FX",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Disappear. Reappear. AI dust vanish, clean empty room & pose loop for Meet, Teams & Zoom. By sqatesting.com.",
   "icons": {
     "16": "icons/icon16.png",
