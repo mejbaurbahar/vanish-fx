@@ -90,6 +90,11 @@ body {
   border-radius: 50%;
   background: #34c759;
   box-shadow: 0 0 8px #34c759;
+  animation: dotPulse 2s ease-in-out infinite;
+}
+@keyframes dotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.72; }
 }
 .av-name {
   font-family: "Mona Sans", sans-serif;
@@ -357,7 +362,7 @@ body {
 /* Tilted Pinned Cards with Dog-Ear Fold */
 .pinned-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
   gap: 22px;
   align-items: stretch;
 }
@@ -554,12 +559,14 @@ body {
   font-size: 14px;
   font-weight: 800;
   color: var(--ink);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Reviews Cards (Orange + Navy Dog-Ear Fold) */
 .reviews-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 24px;
   margin-top: 20px;
 }
@@ -613,7 +620,7 @@ body {
   max-width: 820px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 14px;
 }
 .faq-pill {
@@ -681,7 +688,10 @@ body {
   object-fit: cover;
   border-radius: 12px;
 }
-.dock-item:hover { transform: scale(1.22) translateY(-6px); }
+@media (hover: hover) and (pointer: fine) {
+  .dock-item:hover { transform: scale(1.22) translateY(-6px); }
+}
+.dock-item:active { transform: scale(0.92); }
 .dock-item.active::after {
   content: "";
   position: absolute;
@@ -943,4 +953,210 @@ footer.creatie-footer {
   width: 100%;
   border-radius: 14px;
   background: #0f172a;
+}
+
+/* Staggered card entrance animations when parent .reveal becomes .in-view */
+.reveal.in-view .pinned-card,
+.reveal.in-view .service-row,
+.reveal.in-view .review-card,
+.reveal.in-view .faq-pill {
+  animation: cardPopIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.reveal.in-view > *:nth-child(2) { animation-delay: 0.06s; }
+.reveal.in-view > *:nth-child(3) { animation-delay: 0.12s; }
+.reveal.in-view > *:nth-child(4) { animation-delay: 0.18s; }
+.reveal.in-view > *:nth-child(5) { animation-delay: 0.24s; }
+.reveal.in-view > *:nth-child(6) { animation-delay: 0.30s; }
+.reveal.in-view > *:nth-child(7) { animation-delay: 0.36s; }
+.reveal.in-view > *:nth-child(8) { animation-delay: 0.42s; }
+
+@keyframes cardPopIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to { opacity: 1; }
+}
+
+.faq-pill.open .faq-a {
+  display: block;
+  animation: faqReveal 0.26s ease both;
+}
+@keyframes faqReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Comprehensive Mobile & Tablet Responsiveness */
+@media (max-width: 720px) {
+  .hero-hills {
+    min-height: auto;
+    padding: 20px 18px 36px;
+    gap: 18px;
+  }
+  .hero-hills.compact {
+    min-height: 36vh;
+    padding-bottom: 36px;
+  }
+  .availability-pill {
+    max-width: 100%;
+    padding: 8px 14px 8px 10px;
+  }
+  .av-name {
+    font-size: 11.5px;
+  }
+  .hero-center {
+    padding: 12px 0;
+    width: 100%;
+  }
+  .hero-title-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    width: 100%;
+  }
+  .hero-display {
+    font-size: clamp(32px, 10vw, 48px) !important;
+    line-height: 1.0;
+    letter-spacing: -0.9px;
+    margin-bottom: 8px;
+  }
+  .tag-pill {
+    position: static;
+    font-size: 12.5px;
+    padding: 7px 14px 7px 8px;
+    animation: mobileBob 3.4s ease-in-out infinite !important;
+  }
+  .tag-pill.green { transform: rotate(-2deg); animation-delay: 0s !important; }
+  .tag-pill.pink { transform: rotate(2deg); animation-delay: 0.6s !important; }
+  .tag-pill.purple { transform: rotate(-1.5deg); animation-delay: 1.2s !important; }
+  @keyframes mobileBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+
+  .hero-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .hero-subtitle {
+    font-size: 16px;
+    text-align: center;
+  }
+
+  /* Show all 3 store cards cleanly stacked & tappable on mobile (no hover needed) */
+  .hero-stack-wrap {
+    width: 100%;
+    padding-top: 0;
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hero-stack-card.card-back-1,
+  .hero-stack-card.card-back-2,
+  .hero-stack-card.card-front {
+    position: static;
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    padding: 12px 14px;
+  }
+  .hero-stack-card.card-front { order: -1; background: rgba(255, 255, 255, 0.28); }
+  .hero-stack-wrap:hover .hero-stack-card.card-back-1,
+  .hero-stack-wrap:hover .hero-stack-card.card-back-2,
+  .hero-stack-wrap:hover .hero-stack-card.card-front {
+    transform: none !important;
+  }
+  .stack-thumb { width: 44px; height: 40px; }
+  .stack-info strong { font-size: 14px; }
+
+  .grid-section {
+    padding: 48px 16px 56px;
+    background-size: 56px 56px;
+  }
+  .section-intro { margin-bottom: 32px; }
+  .section-intro h2 {
+    font-size: clamp(26px, 7.8vw, 36px);
+    letter-spacing: -0.8px;
+  }
+  .section-intro p { font-size: 15px; }
+
+  .pinned-grid,
+  .reviews-grid,
+  .faq-grid {
+    gap: 14px;
+  }
+  .pinned-card:nth-child(n),
+  .review-card:nth-child(n) {
+    transform: none;
+    padding: 24px 18px 20px;
+  }
+  .pinned-card:hover,
+  .review-card:hover {
+    transform: none !important;
+  }
+  .pinned-card .stat { font-size: 32px; }
+  .pinned-btn { transform: none; }
+
+  .service-row {
+    padding: 14px 14px;
+    border-radius: 14px;
+    gap: 10px;
+  }
+  .service-row-left { gap: 10px; min-width: 0; }
+  .service-icon { width: 34px; height: 34px; flex-shrink: 0; }
+  .service-row h3 { font-size: 15px; }
+  .service-row span.sub { font-size: 12px; display: block; }
+  .service-arrow { font-size: 12.5px; }
+
+  .demo-video-card {
+    padding: 10px;
+    border-radius: 16px;
+  }
+
+  .faq-pill { padding: 15px 16px; }
+  .faq-q { font-size: 15px; }
+
+  footer.creatie-footer {
+    padding: 20px 16px 96px;
+  }
+  .footer-hills-card {
+    min-height: 300px;
+    padding: 24px 18px;
+    border-radius: 22px;
+    gap: 24px;
+  }
+  .footer-tagline-right {
+    text-align: left;
+    max-width: 100%;
+    font-size: 15px;
+  }
+  .footer-display {
+    font-size: clamp(30px, 9.5vw, 44px);
+    letter-spacing: -1px;
+  }
+  .footer-cta-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 13px 20px;
+    font-size: 15px;
+  }
+  .footer-bottom-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .footer-nav-links { gap: 14px; }
+
+  .mac-dock {
+    bottom: 12px;
+    padding: 6px 10px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .dock-item {
+    width: 42px;
+    height: 42px;
+  }
 }
