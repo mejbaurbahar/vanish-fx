@@ -814,7 +814,7 @@
     if (!hostEl) return;
     const domPresenting = Boolean(
       document.querySelector(
-        'button[aria-label*="Stop presenting" i], button[aria-label*="Stop sharing" i]'
+        'button[aria-label*="Stop presenting" i], button[aria-label*="Stop sharing" i], button[aria-label*="Stop share" i]'
       )
     );
     hostEl.style.display = isScreenSharing || domPresenting ? 'none' : '';

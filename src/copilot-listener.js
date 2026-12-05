@@ -71,13 +71,16 @@
     }
 
     _extractLatestCaption() {
-      // Google Meet, Teams, Zoom live caption containers
+      // Google Meet, Teams, Zoom Web, Jitsi, Whereby live caption containers
       const selectors = [
         '.a4cQT .ygicle',
         '.a4cQT .VbkSUe',
         '.iOzk7 .ygicle',
         '[data-tid="closed-caption-text"]',
         '.caption-window__text',
+        '.captions-subtitles',
+        '[class*="captions-subtitles" i]',
+        '[class*="closed-caption" i]',
         '[jsname="tgaKEf"]',
       ];
       for (const sel of selectors) {
