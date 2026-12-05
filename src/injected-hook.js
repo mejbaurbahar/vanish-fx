@@ -158,30 +158,36 @@
   // Hook getDisplayMedia so the floating HUD hides automatically during screen sharing
   if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
     const origGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
-    let activeDisplayStreams = 0;
+    const activeDisplayTracks = new Set();
     const emitShareState = (active) => {
-      window.postMessage(
-        { source: 'SNAP_VANISH_MAIN', type: 'SCREEN_SHARE_STATE', active: Boolean(active) },
-        '*'
-      );
+      const payload = { source: 'SNAP_VANISH_MAIN', type: 'SCREEN_SHARE_STATE', active: Boolean(active) };
+      window.postMessage(payload, '*');
+      try {
+        if (window.top && window.top !== window) window.top.postMessage(payload, '*');
+      } catch (_) {}
     };
+
+    const pruneDisplayTracks = () => {
+      let changed = false;
+      for (const t of activeDisplayTracks) {
+        if (t.readyState === 'ended') {
+          activeDisplayTracks.delete(t);
+          changed = true;
+        }
+      }
+      if (changed && activeDisplayTracks.size === 0) emitShareState(false);
+    };
+    setInterval(pruneDisplayTracks, 1500);
 
     navigator.mediaDevices.getDisplayMedia = async function (constraints) {
       const stream = await origGetDisplayMedia(constraints);
       const tracks = stream.getVideoTracks();
       if (tracks.length > 0) {
-        activeDisplayStreams++;
+        tracks.forEach((t) => {
+          activeDisplayTracks.add(t);
+          t.addEventListener('ended', pruneDisplayTracks, { once: true });
+        });
         emitShareState(true);
-        let closed = false;
-        const onStop = () => {
-          if (closed) return;
-          if (tracks.every((t) => t.readyState === 'ended')) {
-            closed = true;
-            activeDisplayStreams = Math.max(0, activeDisplayStreams - 1);
-            if (activeDisplayStreams === 0) emitShareState(false);
-          }
-        };
-        tracks.forEach((t) => t.addEventListener('ended', onStop, { once: true }));
       }
       return stream;
     };

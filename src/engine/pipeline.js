@@ -324,9 +324,11 @@
 
     _startLoop() {
       let lastEmit = 0;
+      let lastTickAt = 0;
 
-      const tick = (now) => {
+      const runFrame = (now) => {
         if (this.destroyed) return;
+        lastTickAt = now;
 
         if (this.video && this.video.readyState >= 2) {
           if (this.video.videoWidth && (this.video.videoWidth !== this.width || this.video.videoHeight !== this.height)) {
@@ -412,16 +414,30 @@
           lastEmit = now;
           this._emitState();
         }
-
-        this.rafId = requestAnimationFrame(tick);
       };
 
-      this.rafId = requestAnimationFrame(tick);
+      const rafTick = (now) => {
+        if (this.destroyed) return;
+        runFrame(now);
+        this.rafId = requestAnimationFrame(rafTick);
+      };
+
+      // Keep camera pipeline & triggers alive even when tab is backgrounded during screen share
+      this.bgTimerId = setInterval(() => {
+        if (this.destroyed) return;
+        const now = performance.now();
+        if (document.hidden && now - lastTickAt >= 33) {
+          runFrame(now);
+        }
+      }, 40);
+
+      this.rafId = requestAnimationFrame(rafTick);
     }
 
     destroy() {
       this.destroyed = true;
       if (this.rafId) cancelAnimationFrame(this.rafId);
+      if (this.bgTimerId) clearInterval(this.bgTimerId);
       if (this.presenceLoop) this.presenceLoop.destroy();
       if (this.realStream) {
         this.realStream.getTracks().forEach((t) => {
