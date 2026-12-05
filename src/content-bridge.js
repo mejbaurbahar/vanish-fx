@@ -10,6 +10,12 @@
     triggerMode: 'snap',
     vanishAction: 'vanish',
     hotkey: 'Alt+Shift+S',
+    fxMode: 'none',
+    arOrb: false,
+    voiceAura: false,
+    autoFrame: false,
+    laserPointer: false,
+    presenterName: '',
   };
 
   let latestState = {

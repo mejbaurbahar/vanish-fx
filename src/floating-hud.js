@@ -68,7 +68,11 @@
 
   function savePatch(patch) {
     Object.assign(currentCfg, patch);
-    chrome.storage.local.set(patch);
+    try {
+      if (chrome && chrome.storage && chrome.storage.local) {
+        chrome.storage.local.set(patch);
+      }
+    } catch (_) {}
   }
 
   function mountHud() {

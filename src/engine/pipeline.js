@@ -226,9 +226,10 @@
     toggleSnap() {
       if (!this.settings.enabled) return;
 
-      // If currently in presence loop, exit loop first
-      if (this.state === 'looping' || this.state === 'recording_loop') {
+      // If currently in presence loop, exit loop first and transition into snap vanish
+      if (this.state === 'looping' || this.state === 'recording_loop' || this.state === 'exiting_loop') {
         this._clearLoopFrames();
+        this.state = 'normal';
       }
 
       const now = performance.now();
