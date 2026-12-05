@@ -719,9 +719,9 @@
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.06) ? 255 : 0;
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.03) ? 255 : 0;
       }
-      const r = Math.max(8, Math.round(procW * 0.055));
+      const r = Math.max(14, Math.round(procW * 0.09));
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
@@ -741,6 +741,12 @@
             }
           }
         }
+      }
+      // Seal any foreground touching near left/right/bottom borders so partial edge silhouettes never leak
+      for (let y = 0; y < procH; y++) {
+        const row = y * procW;
+        if (removeMask[row + 2]) { removeMask[row] = 255; removeMask[row + 1] = 255; }
+        if (removeMask[row + procW - 3]) { removeMask[row + procW - 1] = 255; removeMask[row + procW - 2] = 255; }
       }
     }
 
@@ -767,7 +773,7 @@
 
       const {
         fullW, fullH, fullN, procW, procH,
-        removeMask, bgConfidence, fullAtlasData, fullAtlasInit,
+        removeMask, bgConfidence, mlMask, mlReady, fullAtlasData, fullAtlasInit,
         liveFullCtx, bgCtx,
       } = this;
 
@@ -780,27 +786,34 @@
       const sxScale = procW / fullW;
       const syScale = procH / fullH;
 
-      // Step 1: Copy original crisp pixels wherever available
+      // Step 1: Copy original crisp pixels wherever available (bilinear mask check = zero stair-steps)
       for (let y = 0; y < fullH; y++) {
-        const py = Math.min(procH - 1, (y * syScale) | 0);
+        const gy = Math.max(0, Math.min(procH - 1.001, y * syScale));
+        const y0 = gy | 0;
+        const y1 = Math.min(procH - 1, y0 + 1);
+        const wy = gy - y0;
+        const py = Math.min(procH - 1, Math.round(gy));
         const pRow = py * procW;
         const fRow = y * fullW;
         for (let x = 0; x < fullW; x++) {
-          const px = Math.min(procW - 1, (x * sxScale) | 0);
+          const gx = Math.max(0, Math.min(procW - 1.001, x * sxScale));
+          const x0 = gx | 0;
+          const x1 = Math.min(procW - 1, x0 + 1);
+          const wx = gx - x0;
+          const rmVal =
+            removeMask[y0 * procW + x0] * (1 - wx) * (1 - wy) +
+            removeMask[y0 * procW + x1] * wx * (1 - wy) +
+            removeMask[y1 * procW + x0] * (1 - wx) * wy +
+            removeMask[y1 * procW + x1] * wx * wy;
+          const px = Math.min(procW - 1, Math.round(gx));
           const pi = pRow + px;
           const fi = fRow + x;
           const p = fi * 4;
 
-          if (removeMask[pi] === 0) {
+          if (rmVal === 0) {
             out[p] = liveData[p];
             out[p + 1] = liveData[p + 1];
             out[p + 2] = liveData[p + 2];
-            out[p + 3] = 255;
-            known[fi] = 1;
-          } else if (fullAtlasInit[fi] && bgConfidence[pi] >= 0.45) {
-            out[p] = atlas[p];
-            out[p + 1] = atlas[p + 1];
-            out[p + 2] = atlas[p + 2];
             out[p + 3] = 255;
             known[fi] = 1;
           } else {
@@ -810,116 +823,116 @@
         }
       }
 
-      // Step 2: Structure-preserving multi-directional fill for remaining never-seen holes
-      // Compute vertical boundary colors (top & bottom of each hole column) and horizontal (left & right)
-      const vertRGBA = new Uint8ClampedArray(fullN * 4);
-      const hasVert = new Uint8Array(fullN);
+      // Step 2: 2D Harmonic (Laplace) diffusion on proc-res proxy for remaining never-seen holes
+      // Eliminates stair-steps, directional streaks, and blurry patches completely
+      const pN = procW * procH;
+      const pR = new Float32Array(pN);
+      const pG = new Float32Array(pN);
+      const pB = new Float32Array(pN);
+      const pKnown = new Uint8Array(pN);
 
-      for (let x = 0; x < fullW; x++) {
-        let y = 0;
-        while (y < fullH) {
-          if (known[y * fullW + x]) { y++; continue; }
-          const startY = y;
-          while (y < fullH && !known[y * fullW + x]) y++;
-          const endY = y - 1;
-          const hasTop = startY > 0;
-          const hasBot = endY < fullH - 1;
-          if (!hasTop && !hasBot) continue;
-
-          const tp = ((hasTop ? startY - 1 : endY + 1) * fullW + x) * 4;
-          const bp = ((hasBot ? endY + 1 : startY - 1) * fullW + x) * 4;
-          const spanY = Math.max(1, endY - startY + 1);
-          for (let ky = startY; ky <= endY; ky++) {
-            const t = (ky - startY + 1) / (spanY + 1);
-            const fi = ky * fullW + x;
+      for (let py = 0; py < procH; py++) {
+        const fy = Math.min(fullH - 1, Math.round((py + 0.5) / syScale));
+        for (let px = 0; px < procW; px++) {
+          const fx = Math.min(fullW - 1, Math.round((px + 0.5) / sxScale));
+          const pi = py * procW + px;
+          const fi = fy * fullW + fx;
+          // Only seed Laplace boundary from confirmed background at least 1 cell away from removeMask
+          const nearFg =
+            removeMask[pi] > 0 ||
+            (px > 0 && removeMask[pi - 1] > 0) ||
+            (px < procW - 1 && removeMask[pi + 1] > 0) ||
+            (py > 0 && removeMask[pi - procW] > 0) ||
+            (py < procH - 1 && removeMask[pi + procW] > 0);
+          if (known[fi] && !nearFg) {
             const p = fi * 4;
-            vertRGBA[p] = out[tp] * (1 - t) + out[bp] * t;
-            vertRGBA[p + 1] = out[tp + 1] * (1 - t) + out[bp + 1] * t;
-            vertRGBA[p + 2] = out[tp + 2] * (1 - t) + out[bp + 2] * t;
-            hasVert[fi] = 1;
+            pR[pi] = out[p];
+            pG[pi] = out[p + 1];
+            pB[pi] = out[p + 2];
+            pKnown[pi] = 1;
           }
         }
       }
 
-      for (let y = 0; y < fullH; y++) {
-        const row = y * fullW;
-        let x = 0;
-        while (x < fullW) {
-          if (known[row + x]) { x++; continue; }
-          const startX = x;
-          while (x < fullW && !known[row + x]) x++;
-          const endX = x - 1;
-          const hasLeft = startX > 0;
-          const hasRight = endX < fullW - 1;
-          const spanX = Math.max(1, endX - startX + 1);
-          const lp = (row + (hasLeft ? startX - 1 : endX + 1)) * 4;
-          const rp = (row + (hasRight ? endX + 1 : startX - 1)) * 4;
+      // Initialize unknown proc cells with nearest horizontal/vertical known average
+      for (let py = 0; py < procH; py++) {
+        const row = py * procW;
+        let lastKnown = -1;
+        for (let px = 0; px < procW; px++) {
+          const pi = row + px;
+          if (pKnown[pi]) { lastKnown = pi; }
+          else if (lastKnown >= 0) {
+            pR[pi] = pR[lastKnown]; pG[pi] = pG[lastKnown]; pB[pi] = pB[lastKnown];
+          }
+        }
+        lastKnown = -1;
+        for (let px = procW - 1; px >= 0; px--) {
+          const pi = row + px;
+          if (pKnown[pi]) { lastKnown = pi; }
+          else if (lastKnown >= 0) {
+            pR[pi] = (pR[pi] + pR[lastKnown]) * 0.5;
+            pG[pi] = (pG[pi] + pG[lastKnown]) * 0.5;
+            pB[pi] = (pB[pi] + pB[lastKnown]) * 0.5;
+          }
+        }
+      }
 
-          for (let kx = startX; kx <= endX; kx++) {
-            const fi = row + kx;
-            const p = fi * 4;
-            const t = (kx - startX + 1) / (spanX + 1);
-            const hr = out[lp] * (1 - t) + out[rp] * t;
-            const hg = out[lp + 1] * (1 - t) + out[rp + 1] * t;
-            const hb = out[lp + 2] * (1 - t) + out[rp + 2] * t;
-
-            // Directional structure-adaptive blend: avoid dragging dark curtains onto light walls
-            const diffH = Math.abs(out[lp] - out[rp]) + Math.abs(out[lp + 1] - out[rp + 1]) + Math.abs(out[lp + 2] - out[rp + 2]);
-            const topY = Math.max(0, startX > 0 ? y : y);
-            const diffV = hasVert[fi]
-              ? Math.abs(vertRGBA[p] - hr) + Math.abs(vertRGBA[p + 1] - hg) + Math.abs(vertRGBA[p + 2] - hb)
-              : 999;
-            const grain = (((kx * 73856093) ^ (y * 19349663)) & 7) - 3;
-
-            if (hasVert[fi] && hasLeft && hasRight) {
-              let wV = 0.5;
-              let wH = 0.5;
-              if (diffH < diffV * 0.65) { wH = 0.85; wV = 0.15; }
-              else if (diffV < diffH * 0.65) { wV = 0.85; wH = 0.15; }
-              out[p] = Math.max(0, Math.min(255, vertRGBA[p] * wV + hr * wH + grain));
-              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] * wV + hg * wH + grain));
-              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] * wV + hb * wH + grain));
-            } else if (hasVert[fi] && (hasLeft || hasRight)) {
-              out[p] = Math.max(0, Math.min(255, vertRGBA[p] * 0.85 + hr * 0.15 + grain));
-              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] * 0.85 + hg * 0.15 + grain));
-              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] * 0.85 + hb * 0.15 + grain));
-            } else if (hasVert[fi]) {
-              out[p] = Math.max(0, Math.min(255, vertRGBA[p] + grain));
-              out[p + 1] = Math.max(0, Math.min(255, vertRGBA[p + 1] + grain));
-              out[p + 2] = Math.max(0, Math.min(255, vertRGBA[p + 2] + grain));
-            } else {
-              out[p] = Math.max(0, Math.min(255, hr + grain));
-              out[p + 1] = Math.max(0, Math.min(255, hg + grain));
-              out[p + 2] = Math.max(0, Math.min(255, hb + grain));
+      // 36 fast Gauss-Seidel 2D Laplace passes for seamless multi-directional continuity
+      for (let iter = 0; iter < 36; iter++) {
+        for (let py = 0; py < procH; py++) {
+          const row = py * procW;
+          for (let px = 0; px < procW; px++) {
+            const pi = row + px;
+            if (pKnown[pi]) continue;
+            let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+            if (px > 0) { sumR += pR[pi - 1]; sumG += pG[pi - 1]; sumB += pB[pi - 1]; cnt++; }
+            if (px < procW - 1) { sumR += pR[pi + 1]; sumG += pG[pi + 1]; sumB += pB[pi + 1]; cnt++; }
+            if (py > 0) { sumR += pR[pi - procW]; sumG += pG[pi - procW]; sumB += pB[pi - procW]; cnt++; }
+            if (py < procH - 1) { sumR += pR[pi + procW]; sumG += pG[pi + procW]; sumB += pB[pi + procW]; cnt++; }
+            if (cnt > 0) {
+              pR[pi] = sumR / cnt;
+              pG[pi] = sumG / cnt;
+              pB[pi] = sumB / cnt;
             }
-            out[p + 3] = 255;
           }
         }
       }
 
-      // Transfer natural high-frequency micro-texture from nearest known background pixels
-      // so the filled area matches the real camera sharpness & grain (no blurry erased patch)
+      // Bilinearly sample the smooth harmonic field into full-res unknown pixels + subtle natural grain
       for (let y = 0; y < fullH; y++) {
+        const gy = Math.max(0, Math.min(procH - 1.001, y * syScale));
+        const y0 = gy | 0;
+        const y1 = Math.min(procH - 1, y0 + 1);
+        const wy = gy - y0;
         const fRow = y * fullW;
         for (let x = 0; x < fullW; x++) {
           const fi = fRow + x;
           if (known[fi]) continue;
-          // Sample a mirrored/offset known background pixel for natural wall/room texture
-          const tx = Math.max(0, Math.min(fullW - 1, x + ((x < fullW * 0.5) ? -24 : 24)));
-          const ty = Math.max(0, Math.min(fullH - 1, y));
-          const tfi = ty * fullW + tx;
-          if (known[tfi] && tx > 1 && tx < fullW - 2) {
-            const tp = tfi * 4;
-            const tpL = (tfi - 2) * 4;
-            const tpR = (tfi + 2) * 4;
-            const detailR = out[tp] - ((out[tpL] + out[tpR]) >> 1);
-            const detailG = out[tp + 1] - ((out[tpL + 1] + out[tpR + 1]) >> 1);
-            const detailB = out[tp + 2] - ((out[tpL + 2] + out[tpR + 2]) >> 1);
-            const p = fi * 4;
-            out[p] = Math.max(0, Math.min(255, out[p] + detailR * 0.65));
-            out[p + 1] = Math.max(0, Math.min(255, out[p + 1] + detailG * 0.65));
-            out[p + 2] = Math.max(0, Math.min(255, out[p + 2] + detailB * 0.65));
-          }
+          const gx = Math.max(0, Math.min(procW - 1.001, x * sxScale));
+          const x0 = gx | 0;
+          const x1 = Math.min(procW - 1, x0 + 1);
+          const wx = gx - x0;
+
+          const i00 = y0 * procW + x0;
+          const i10 = y0 * procW + x1;
+          const i01 = y1 * procW + x0;
+          const i11 = y1 * procW + x1;
+
+          const w00 = (1 - wx) * (1 - wy);
+          const w10 = wx * (1 - wy);
+          const w01 = (1 - wx) * wy;
+          const w11 = wx * wy;
+
+          const r = pR[i00] * w00 + pR[i10] * w10 + pR[i01] * w01 + pR[i11] * w11;
+          const g = pG[i00] * w00 + pG[i10] * w10 + pG[i01] * w01 + pG[i11] * w11;
+          const b = pB[i00] * w00 + pB[i10] * w10 + pB[i01] * w01 + pB[i11] * w11;
+          const grain = (((x * 73856093) ^ (y * 19349663)) & 3) - 1.5;
+
+          const p = fi * 4;
+          out[p] = Math.max(0, Math.min(255, r + grain));
+          out[p + 1] = Math.max(0, Math.min(255, g + grain));
+          out[p + 2] = Math.max(0, Math.min(255, b + grain));
+          out[p + 3] = 255;
         }
       }
 
@@ -937,6 +950,12 @@
     _healEmptyRoomWhileVanished(videoEl) {
       if (!videoEl || !this.inpaintKnown || !this.mlReady) return;
       const { fullW, fullH, procW, procH, mask, mlMask, fullAtlasData, fullAtlasInit, liveFullCtx, bgCtx, inpaintKnown } = this;
+      // Only heal when the user has actually stepped out of frame (< 3% foreground)
+      let fgCount = 0;
+      for (let i = 0; i < this.n; i++) {
+        if (mlMask[i] >= 0.05) fgCount++;
+      }
+      if (fgCount / this.n >= 0.03) return;
       liveFullCtx.drawImage(videoEl, 0, 0, fullW, fullH);
       const liveData = liveFullCtx.getImageData(0, 0, fullW, fullH).data;
       const bgImg = bgCtx.getImageData(0, 0, fullW, fullH);
@@ -954,10 +973,17 @@
           const fi = fRow + x;
           if (inpaintKnown[fi]) continue;
           const px = Math.min(procW - 1, (x * sxScale) | 0);
-          // Require confirmed low ML & motion confidence with 1-cell margin so edges never leak
+          // Never heal within 2 proc cells of left/right edges to prevent partial-head leaks
+          if (px <= 2 || px >= procW - 3) continue;
+          // Require confirmed low ML & motion confidence across 3x3 neighborhood
           const pi = pRow + px;
-          if (mask[pi] || mlMask[pi] >= 0.03) continue;
-          if ((px > 0 && mlMask[pi - 1] >= 0.08) || (px < procW - 1 && mlMask[pi + 1] >= 0.08)) continue;
+          if (mask[pi] || mlMask[pi] >= 0.015) continue;
+          if (
+            mlMask[pi - 1] >= 0.04 ||
+            mlMask[pi + 1] >= 0.04 ||
+            (py > 0 && mlMask[pi - procW] >= 0.04) ||
+            (py < procH - 1 && mlMask[pi + procW] >= 0.04)
+          ) continue;
           const p = fi * 4;
           out[p] = liveData[p];
           out[p + 1] = liveData[p + 1];
