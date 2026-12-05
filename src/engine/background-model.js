@@ -897,46 +897,33 @@
         }
       }
 
-      bgCtx.putImageData(outImg, 0, 0);
-
-      // Softly feather & smooth across the hole boundary so zero cutout edge or effect remains
-      try {
-        const maskC = document.createElement('canvas');
-        maskC.width = fullW;
-        maskC.height = fullH;
-        const mCtx = maskC.getContext('2d');
-        const mImg = mCtx.createImageData(fullW, fullH);
-        const md = mImg.data;
-        for (let i = 0; i < fullN; i++) {
-          const p = i * 4;
-          md[p] = 255;
-          md[p + 1] = 255;
-          md[p + 2] = 255;
-          md[p + 3] = known[i] ? 0 : 255;
+      // Transfer natural high-frequency micro-texture from nearest known background pixels
+      // so the filled area matches the real camera sharpness & grain (no blurry erased patch)
+      for (let y = 0; y < fullH; y++) {
+        const fRow = y * fullW;
+        for (let x = 0; x < fullW; x++) {
+          const fi = fRow + x;
+          if (known[fi]) continue;
+          // Sample a mirrored/offset known background pixel for natural wall/room texture
+          const tx = Math.max(0, Math.min(fullW - 1, x + ((x < fullW * 0.5) ? -24 : 24)));
+          const ty = Math.max(0, Math.min(fullH - 1, y));
+          const tfi = ty * fullW + tx;
+          if (known[tfi] && tx > 1 && tx < fullW - 2) {
+            const tp = tfi * 4;
+            const tpL = (tfi - 2) * 4;
+            const tpR = (tfi + 2) * 4;
+            const detailR = out[tp] - ((out[tpL] + out[tpR]) >> 1);
+            const detailG = out[tp + 1] - ((out[tpL + 1] + out[tpR + 1]) >> 1);
+            const detailB = out[tp + 2] - ((out[tpL + 2] + out[tpR + 2]) >> 1);
+            const p = fi * 4;
+            out[p] = Math.max(0, Math.min(255, out[p] + detailR * 0.65));
+            out[p + 1] = Math.max(0, Math.min(255, out[p + 1] + detailG * 0.65));
+            out[p + 2] = Math.max(0, Math.min(255, out[p + 2] + detailB * 0.65));
+          }
         }
-        mCtx.putImageData(mImg, 0, 0);
+      }
 
-        const softMask = document.createElement('canvas');
-        softMask.width = fullW;
-        softMask.height = fullH;
-        const smCtx = softMask.getContext('2d');
-        smCtx.filter = 'blur(20px)';
-        smCtx.drawImage(maskC, 0, 0, fullW, fullH);
-        // Boost alpha slightly so the feathered transition covers the entire boundary seam
-        smCtx.drawImage(softMask, 0, 0, fullW, fullH);
-
-        const blurC = document.createElement('canvas');
-        blurC.width = fullW;
-        blurC.height = fullH;
-        const bCtx = blurC.getContext('2d');
-        bCtx.filter = 'blur(28px)';
-        bCtx.drawImage(this.bgCanvas, 0, 0, fullW, fullH);
-        bCtx.filter = 'none';
-        bCtx.globalCompositeOperation = 'destination-in';
-        bCtx.drawImage(softMask, 0, 0, fullW, fullH);
-
-        bgCtx.drawImage(blurC, 0, 0, fullW, fullH);
-      } catch (_) {}
+      bgCtx.putImageData(outImg, 0, 0);
 
       this.inpaintKnown = known;
       this.builtWithMl = this.mlReady;
