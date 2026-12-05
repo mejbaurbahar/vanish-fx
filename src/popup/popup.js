@@ -16,6 +16,9 @@ const DEFAULT_SETTINGS = {
   laserPointer: false,
   presenterName: '',
   aiCopilotEnabled: false,
+  aiProvider: 'chatgpt_web',
+  listenLang: 'auto',
+  answerLang: 'auto',
   openaiApiKey: '',
   copilotRole: '',
 };
@@ -52,6 +55,10 @@ const els = {
   autoMuteToggle: document.getElementById('autoMuteToggle'),
   audioConfirmToggle: document.getElementById('audioConfirmToggle'),
   aiCopilotToggle: document.getElementById('aiCopilotToggle'),
+  aiProvider: document.getElementById('aiProvider'),
+  answerLang: document.getElementById('answerLang'),
+  listenLang: document.getElementById('listenLang'),
+  apiKeyHead: document.getElementById('apiKeyHead'),
   openaiApiKey: document.getElementById('openaiApiKey'),
   copilotRole: document.getElementById('copilotRole'),
   testApiKeyBtn: document.getElementById('testApiKeyBtn'),
@@ -147,6 +154,13 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.autoMuteToggle.checked = Boolean(cfg.autoMute);
   els.audioConfirmToggle.checked = Boolean(cfg.audioConfirm);
   els.aiCopilotToggle.checked = Boolean(cfg.aiCopilotEnabled);
+  els.aiProvider.value = cfg.aiProvider || 'chatgpt_web';
+  els.answerLang.value = cfg.answerLang || 'auto';
+  els.listenLang.value = cfg.listenLang || 'auto';
+  const isApi = els.aiProvider.value === 'openai_api';
+  els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
+  els.openaiApiKey.style.display = isApi ? 'block' : 'none';
+  els.apiKeyStatus.textContent = isApi ? 'Uses your OpenAI API key (GPT-4o-mini)' : 'Uses your logged-in chatgpt.com (Free)';
   els.openaiApiKey.value = cfg.openaiApiKey || '';
   els.copilotRole.value = cfg.copilotRole || '';
 
@@ -211,6 +225,15 @@ els.voiceAuraToggle.addEventListener('change', () => saveSetting({ voiceAura: el
 els.autoMuteToggle.addEventListener('change', () => saveSetting({ autoMute: els.autoMuteToggle.checked }));
 els.audioConfirmToggle.addEventListener('change', () => saveSetting({ audioConfirm: els.audioConfirmToggle.checked }));
 els.aiCopilotToggle.addEventListener('change', () => saveSetting({ aiCopilotEnabled: els.aiCopilotToggle.checked }));
+els.aiProvider.addEventListener('change', () => {
+  const isApi = els.aiProvider.value === 'openai_api';
+  els.apiKeyHead.style.display = isApi ? 'flex' : 'none';
+  els.openaiApiKey.style.display = isApi ? 'block' : 'none';
+  els.apiKeyStatus.textContent = isApi ? 'Uses your OpenAI API key (GPT-4o-mini)' : 'Uses your logged-in chatgpt.com (Free)';
+  saveSetting({ aiProvider: els.aiProvider.value });
+});
+els.answerLang.addEventListener('change', () => saveSetting({ answerLang: els.answerLang.value }));
+els.listenLang.addEventListener('change', () => saveSetting({ listenLang: els.listenLang.value }));
 els.openaiApiKey.addEventListener('input', () => saveSetting({ openaiApiKey: els.openaiApiKey.value.trim() }));
 els.copilotRole.addEventListener('input', () => saveSetting({ copilotRole: els.copilotRole.value }));
 document.querySelectorAll('.tab-btn').forEach((btn) => {

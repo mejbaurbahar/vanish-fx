@@ -11,10 +11,12 @@
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "tabs"
   ],
   "host_permissions": [
-    "https://api.openai.com/*"
+    "https://api.openai.com/*",
+    "https://chatgpt.com/*"
   ],
   "action": {
     "default_popup": "src/popup/popup.html",
@@ -89,6 +91,12 @@
         "src/floating-hud.js"
       ],
       "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["src/chatgpt-bridge.js"],
+      "run_at": "document_idle",
       "world": "ISOLATED"
     }
   ]

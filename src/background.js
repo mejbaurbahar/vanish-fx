@@ -69,7 +69,47 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true;
 });
 
-// Ultra-fast streaming ChatGPT answers over Extension Port (keeps API key isolated from page scripts)
+// Forward streaming updates from chatgpt.com bridge to active AI Copilot port
+const copilotStreams = new Map();
+
+chrome.runtime.onMessage.addListener((msg) => {
+  if (!msg || msg.type !== 'CHATGPT_WEB_STREAM') return;
+  const entry = copilotStreams.get(msg.requestId);
+  if (!entry) return;
+  try {
+    if (msg.fullText) {
+      entry.port.postMessage({ type: 'REPLACE', text: msg.fullText });
+    }
+    if (msg.done) {
+      entry.port.postMessage({ type: 'DONE' });
+      copilotStreams.delete(msg.requestId);
+    }
+  } catch (_) {
+    copilotStreams.delete(msg.requestId);
+  }
+});
+
+async function ensureChatGptTab() {
+  const tabs = await chrome.tabs.query({ url: 'https://chatgpt.com/*' });
+  if (tabs && tabs.length > 0) return tabs[0];
+  const created = await chrome.tabs.create({ url: 'https://chatgpt.com/', active: false });
+  await new Promise((resolve) => {
+    const listener = (tabId, info) => {
+      if (tabId === created.id && info.status === 'complete') {
+        chrome.tabs.onUpdated.removeListener(listener);
+        setTimeout(resolve, 1200);
+      }
+    };
+    chrome.tabs.onUpdated.addListener(listener);
+    setTimeout(() => {
+      chrome.tabs.onUpdated.removeListener(listener);
+      resolve();
+    }, 10000);
+  });
+  return created;
+}
+
+// Ultra-fast streaming ChatGPT answers over Extension Port (Free chatgpt.com OR OpenAI API)
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'AI_COPILOT_STREAM') return;
   let activeController = null;
@@ -78,6 +118,9 @@ chrome.runtime.onConnect.addListener((port) => {
     if (activeController) {
       try { activeController.abort(); } catch (_) {}
       activeController = null;
+    }
+    for (const [reqId, entry] of copilotStreams.entries()) {
+      if (entry.port === port) copilotStreams.delete(reqId);
     }
   });
 
@@ -88,21 +131,48 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     activeController = new AbortController();
 
-    const { openaiApiKey, copilotRole } = await chrome.storage.local.get({
+    const { aiProvider, openaiApiKey, copilotRole, answerLang } = await chrome.storage.local.get({
+      aiProvider: 'chatgpt_web',
       openaiApiKey: '',
       copilotRole: '',
+      answerLang: 'auto',
     });
 
-    const key = (openaiApiKey || '').trim();
-    if (!key) {
-      port.postMessage({ type: 'ERROR', error: 'No OpenAI API key set. Add your key in Settings (⚙).' });
-      return;
-    }
+    const langRule =
+      answerLang && answerLang !== 'auto'
+        ? `Reply strictly in ${answerLang}.`
+        : 'Reply in the exact same language as the question.';
 
     const sysPrompt =
       'You are a private real-time meeting copilot. The user is in a live video call and was just asked a question. ' +
-      'Give a crisp, accurate, ready-to-speak answer in 2-4 short sentences or bullet points. No fluff or meta-commentary.' +
+      'Give a crisp, accurate, ready-to-speak answer in 2-4 short sentences or bullet points. No fluff or meta-commentary. ' +
+      langRule +
       (copilotRole ? ` User context/role: ${copilotRole}` : '');
+
+    if (aiProvider === 'chatgpt_web') {
+      try {
+        const tab = await ensureChatGptTab();
+        const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        copilotStreams.set(requestId, { port });
+        const prompt = `${sysPrompt}\n\nQuestion: ${msg.question}`;
+        chrome.tabs.sendMessage(tab.id, { type: 'CHATGPT_ASK', requestId, prompt }, (res) => {
+          if (chrome.runtime.lastError || !res || !res.ok) {
+            copilotStreams.delete(requestId);
+            const errText = (res && res.error) || (chrome.runtime.lastError && chrome.runtime.lastError.message) || 'Open chatgpt.com and log in first.';
+            try { port.postMessage({ type: 'ERROR', error: errText }); } catch (_) {}
+          }
+        });
+      } catch (err) {
+        try { port.postMessage({ type: 'ERROR', error: String(err) }); } catch (_) {}
+      }
+      return;
+    }
+
+    const key = (openaiApiKey || '').trim();
+    if (!key) {
+      port.postMessage({ type: 'ERROR', error: 'No OpenAI API key set. Switch to Free ChatGPT Account or add a key in Settings.' });
+      return;
+    }
 
     try {
       const res = await fetch('https://api.openai.com/v1/chat/completions', {

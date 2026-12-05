@@ -32,6 +32,9 @@
     laserPointer: false,
     presenterName: '',
     aiCopilotEnabled: false,
+    aiProvider: 'chatgpt_web',
+    listenLang: 'auto',
+    answerLang: 'auto',
     openaiApiKey: '',
     copilotRole: '',
   };
@@ -393,12 +396,53 @@
             <div class="hud-panel" data-hpanel="copilot">
               <div class="room-box">
                 <label class="trow"><span>🤖 Private AI Answer (Auto)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
-                <div class="key-row">
+                <div class="row2">
+                  <div class="field">
+                    <span class="lbl">AI Engine</span>
+                    <select id="hudAiProvider">
+                      <option value="chatgpt_web">Free ChatGPT</option>
+                      <option value="openai_api">OpenAI API Key</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <span class="lbl">Answer In</span>
+                    <select id="hudAnswerLang">
+                      <option value="auto">Same Language</option>
+                      <option value="English">English</option>
+                      <option value="Bengali (বাংলা)">Bengali (বাংলা)</option>
+                      <option value="Arabic (العربية)">Arabic (العربية)</option>
+                      <option value="Hindi (हिन्दी)">Hindi (हिन्दी)</option>
+                      <option value="Urdu (اردو)">Urdu (اردو)</option>
+                      <option value="Spanish">Spanish</option>
+                      <option value="French">French</option>
+                      <option value="German">German</option>
+                      <option value="Japanese">Japanese</option>
+                      <option value="Chinese">Chinese</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <span class="lbl">Voice Listen Language</span>
+                  <select id="hudListenLang">
+                    <option value="auto">Auto (Browser + Captions)</option>
+                    <option value="en-US">English (en-US)</option>
+                    <option value="bn-BD">Bengali (bn-BD)</option>
+                    <option value="ar-SA">Arabic (ar-SA)</option>
+                    <option value="hi-IN">Hindi (hi-IN)</option>
+                    <option value="ur-PK">Urdu (ur-PK)</option>
+                    <option value="es-ES">Spanish (es-ES)</option>
+                    <option value="fr-FR">French (fr-FR)</option>
+                    <option value="de-DE">German (de-DE)</option>
+                    <option value="ja-JP">Japanese (ja-JP)</option>
+                    <option value="zh-CN">Chinese (zh-CN)</option>
+                  </select>
+                </div>
+                <div class="key-row" id="hudApiKeyRow">
                   <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
                   <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
                 </div>
                 <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
-                <div class="lbl" id="hudKeyStatus">Stored locally · Streaming GPT-4o-mini</div>
+                <div class="lbl" id="hudKeyStatus">Uses your logged-in chatgpt.com (Free)</div>
               </div>
               <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
               <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
@@ -470,6 +514,16 @@
     });
     q('hudCopilotEnabled').addEventListener('change', (e) => {
       savePatch({ aiCopilotEnabled: e.target.checked });
+      syncCopilotListener();
+    });
+    q('hudAiProvider').addEventListener('change', (e) => {
+      savePatch({ aiProvider: e.target.value });
+      hydrateUI();
+      syncCopilotListener();
+    });
+    q('hudAnswerLang').addEventListener('change', (e) => savePatch({ answerLang: e.target.value }));
+    q('hudListenLang').addEventListener('change', (e) => {
+      savePatch({ listenLang: e.target.value });
       syncCopilotListener();
     });
     q('hudOpenaiKey').addEventListener('input', (e) => {
@@ -562,6 +616,14 @@
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
     q('hudCopilotEnabled').checked = Boolean(currentCfg.aiCopilotEnabled);
+    q('hudAiProvider').value = currentCfg.aiProvider || 'chatgpt_web';
+    q('hudAnswerLang').value = currentCfg.answerLang || 'auto';
+    q('hudListenLang').value = currentCfg.listenLang || 'auto';
+    q('hudApiKeyRow').style.display = q('hudAiProvider').value === 'openai_api' ? 'flex' : 'none';
+    q('hudKeyStatus').textContent =
+      q('hudAiProvider').value === 'openai_api'
+        ? 'Uses your OpenAI API key (GPT-4o-mini)'
+        : 'Uses your logged-in chatgpt.com (Free)';
     if (document.activeElement !== q('hudOpenaiKey')) q('hudOpenaiKey').value = currentCfg.openaiApiKey || '';
     if (document.activeElement !== q('hudCopilotRole')) q('hudCopilotRole').value = currentCfg.copilotRole || '';
     syncCopilotListener();
@@ -636,9 +698,12 @@
       copilotListener = new window.__VanishCopilotListener((qText) => askCopilot(qText));
     }
     if (copilotListener) {
+      const provider = currentCfg.aiProvider || 'chatgpt_web';
+      const canAsk = provider === 'chatgpt_web' || Boolean((currentCfg.openaiApiKey || '').trim());
       copilotListener.configure({
         enabled: Boolean(currentCfg.aiCopilotEnabled) && isMeetingSite(),
-        hasKey: Boolean((currentCfg.openaiApiKey || '').trim()),
+        canAsk,
+        listenLang: currentCfg.listenLang || 'auto',
       });
     }
   }
@@ -665,8 +730,8 @@
     copilotPort = chrome.runtime.connect({ name: 'AI_COPILOT_STREAM' });
     copilotPort.onMessage.addListener((msg) => {
       if (!msg) return;
-      if (msg.type === 'DELTA') {
-        full += msg.text;
+      if (msg.type === 'DELTA' || msg.type === 'REPLACE') {
+        full = msg.type === 'REPLACE' ? msg.text : full + msg.text;
         aEl.textContent = full;
         if (pipWin && !pipWin.closed) {
           const pAns = pipWin.document.getElementById('pipCopilotA');

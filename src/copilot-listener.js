@@ -7,13 +7,14 @@
     /^(you have joined|no one else is here|your camera is|your microphone is|your hand is|meeting details|turn on|turn off|leave call|active|vanished|ready|capturing)/i;
 
   const QUESTION_START_RE =
-    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|explain|describe|walk me through|what's|how's)\b/i;
+    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|explain|describe|walk me through|what's|how's|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
   class MeetingCopilotListener {
     constructor(onQuestion) {
       this.onQuestion = onQuestion;
       this.enabled = false;
-      this.hasKey = false;
+      this.canAsk = false;
+      this.listenLang = 'auto';
       this.lastSeenText = '';
       this.lastAskedText = '';
       this.lastAskedAt = 0;
@@ -22,10 +23,19 @@
       this.recognition = null;
     }
 
-    configure({ enabled, hasKey }) {
-      this.enabled = Boolean(enabled);
-      this.hasKey = Boolean(hasKey);
-      if (this.enabled && this.hasKey) {
+    configure({ enabled, canAsk, listenLang }) {
+      const nextEnabled = Boolean(enabled);
+      const nextCanAsk = Boolean(canAsk);
+      const nextLang = listenLang || 'auto';
+      const langChanged = nextLang !== this.listenLang;
+      this.enabled = nextEnabled;
+      this.canAsk = nextCanAsk;
+      this.listenLang = nextLang;
+
+      if (this.enabled && this.canAsk) {
+        if (langChanged && this.recognition) {
+          this._stopSpeechFallback();
+        }
         this.start();
       } else {
         this.stop();
@@ -53,11 +63,11 @@
 
     _isQuestion(text) {
       const clean = (text || '').trim().replace(/\s+/g, ' ');
-      if (clean.length < 14) return false;
+      if (clean.length < 6) return false;
       if (SYSTEM_NOISE_RE.test(clean)) return false;
       const words = clean.split(' ').length;
-      if (words < 3) return false;
-      return clean.includes('?') || QUESTION_START_RE.test(clean);
+      if (words < 2) return false;
+      return /[?؟？]/.test(clean) || (words >= 3 && QUESTION_START_RE.test(clean));
     }
 
     _extractLatestCaption() {
@@ -84,13 +94,13 @@
     }
 
     _scanCaptions() {
-      if (!this.enabled || !this.hasKey) return;
+      if (!this.enabled || !this.canAsk) return;
       const raw = this._extractLatestCaption();
       if (!raw || raw === this.lastSeenText) return;
       this.lastSeenText = raw;
 
-      // Take the last sentence/clause from rolling captions
-      const parts = raw.split(/(?<=[.?!])\s+/);
+      // Take the last sentence/clause from rolling captions (supports ., ?, !, ؟, ？, ।)
+      const parts = raw.split(/(?<=[.?!؟？।])\s+/);
       const candidate = (parts[parts.length - 1] || raw).trim();
       if (!this._isQuestion(candidate)) return;
 
@@ -120,19 +130,19 @@
         const rec = new SR();
         rec.continuous = true;
         rec.interimResults = false;
-        rec.lang = 'en-US';
+        rec.lang = this.listenLang && this.listenLang !== 'auto' ? this.listenLang : (navigator.language || 'en-US');
         rec.onresult = (ev) => {
-          if (!this.enabled || !this.hasKey) return;
+          if (!this.enabled || !this.canAsk) return;
           const res = ev.results[ev.results.length - 1];
           if (!res || !res.isFinal) return;
-          const transcript = (res[0] && res[0].transcript ? res[0].transcript : '').trim();
+          const transcript = (res[0] && res.transcript ? res.transcript : (res[0] && res[0].transcript) || '').trim();
           if (this._isQuestion(transcript)) {
             this._submitQuestion(transcript);
           }
         };
         rec.onerror = () => {};
         rec.onend = () => {
-          if (this.enabled && this.hasKey && this.recognition === rec) {
+          if (this.enabled && this.canAsk && this.recognition === rec) {
             try { rec.start(); } catch (_) {}
           }
         };

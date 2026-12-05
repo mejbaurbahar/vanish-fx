@@ -200,14 +200,59 @@
           </label>
         </div>
 
+        <div class="control-row-2">
+          <div class="control-item">
+            <label class="lbl" for="aiProvider">AI Engine</label>
+            <select id="aiProvider" class="select">
+              <option value="chatgpt_web">Free ChatGPT</option>
+              <option value="openai_api">OpenAI API Key</option>
+            </select>
+          </div>
+          <div class="control-item">
+            <label class="lbl" for="answerLang">Answer In</label>
+            <select id="answerLang" class="select">
+              <option value="auto">Same Language</option>
+              <option value="English">English</option>
+              <option value="Bengali (বাংলা)">Bengali (বাংলা)</option>
+              <option value="Arabic (العربية)">Arabic (العربية)</option>
+              <option value="Hindi (हिन्दी)">Hindi (हिन्दी)</option>
+              <option value="Urdu (اردو)">Urdu (اردو)</option>
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="German">German</option>
+              <option value="Japanese">Japanese</option>
+              <option value="Chinese">Chinese</option>
+            </select>
+          </div>
+        </div>
+
         <div class="control-item">
           <div class="control-head">
+            <label for="listenLang">Voice Listen</label>
+            <select id="listenLang" class="select compact">
+              <option value="auto">Auto (Browser + Captions)</option>
+              <option value="en-US">English (en-US)</option>
+              <option value="bn-BD">Bengali (bn-BD)</option>
+              <option value="ar-SA">Arabic (ar-SA)</option>
+              <option value="hi-IN">Hindi (hi-IN)</option>
+              <option value="ur-PK">Urdu (ur-PK)</option>
+              <option value="es-ES">Spanish (es-ES)</option>
+              <option value="fr-FR">French (fr-FR)</option>
+              <option value="de-DE">German (de-DE)</option>
+              <option value="ja-JP">Japanese (ja-JP)</option>
+              <option value="zh-CN">Chinese (zh-CN)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control-item" id="apiKeyBox">
+          <div class="control-head" id="apiKeyHead">
             <label for="openaiApiKey">OpenAI API Key</label>
             <button type="button" id="testApiKeyBtn" class="btn-secondary" style="padding:3px 9px;font-size:11px;">Test Key</button>
           </div>
           <input type="password" id="openaiApiKey" class="select" placeholder="sk-... (stored locally only)" style="width:100%;" />
           <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
-          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your own key · Fast GPT-4o-mini streaming</div>
+          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">Uses your logged-in chatgpt.com (Free)</div>
         </div>
 
         <div class="toggle-row">
