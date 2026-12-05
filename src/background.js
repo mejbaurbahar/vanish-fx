@@ -195,8 +195,14 @@ chrome.runtime.onConnect.addListener((port) => {
 
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        const errMsg = (errBody.error && errBody.error.message) || `OpenAI HTTP ${res.status}`;
-        port.postMessage({ type: 'ERROR', error: errMsg });
+        const rawMsg = (errBody.error && errBody.error.message) || `OpenAI HTTP ${res.status}`;
+        const friendly =
+          res.status === 401
+            ? 'Invalid OpenAI API key. Check your key or switch to Free ChatGPT.'
+            : res.status === 429 && /quota|credit|billing/i.test(rawMsg)
+              ? 'OpenAI API key has no credits. Switch to Free ChatGPT or add billing credits.'
+              : rawMsg;
+        port.postMessage({ type: 'ERROR', error: friendly, canSwitchFree: true });
         return;
       }
 

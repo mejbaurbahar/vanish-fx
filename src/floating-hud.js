@@ -273,6 +273,7 @@
           </div>
           <div class="copilot-q" id="copilotQ">Listening for questions...</div>
           <div class="copilot-a" id="copilotA"></div>
+          <button type="button" id="copilotSwitchFree" style="display:none;background:#38bdf8;color:#0b0b12;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">⚡ Switch to Free ChatGPT &amp; Retry</button>
           <form class="copilot-ask-row" id="copilotForm">
             <input type="text" id="copilotManualInput" placeholder="Ask anything privately..." />
             <button type="submit">Ask</button>
@@ -696,6 +697,7 @@
 
   let copilotPort = null;
   let copilotListener = null;
+  let lastCopilotQuestion = '';
 
   function syncCopilotListener() {
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
@@ -716,8 +718,11 @@
     if (!shadow) return;
     const qEl = shadow.getElementById('copilotQ');
     const aEl = shadow.getElementById('copilotA');
+    const swBtn = shadow.getElementById('copilotSwitchFree');
     const card = shadow.getElementById('copilotCard');
+    lastCopilotQuestion = question;
     card.classList.add('open');
+    if (swBtn) swBtn.style.display = 'none';
     qEl.textContent = `Q: ${question}`;
     aEl.textContent = 'Thinking...';
 
@@ -743,6 +748,14 @@
         }
       } else if (msg.type === 'ERROR') {
         aEl.textContent = `⚠️ ${msg.error}`;
+        if (msg.canSwitchFree && swBtn) {
+          swBtn.style.display = 'block';
+          swBtn.onclick = () => {
+            savePatch({ aiProvider: 'chatgpt_web' });
+            hydrateUI();
+            if (lastCopilotQuestion) askCopilot(lastCopilotQuestion);
+          };
+        }
       }
     });
     copilotPort.postMessage({ type: 'ASK', question });
