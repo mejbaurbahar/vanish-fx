@@ -29,7 +29,8 @@
 4. **Stay-in-Meeting Pose Loop (3s–10s)**: Rolling activity buffer with frame-similarity loop selection, natural eye blinks, multi-segment crossfade, and an invisible `850ms` cross-fade return transition.
 5. **AI Studio FX & Multi-Purpose Camera Studio**: WebGL2 shaders with `350ms` smoothstep crossfades for **Hologram Mode**, **Cinema Studio Light**, **Cyberpunk Neon**, **Motion Echo Trails**, **Privacy Room Blur**, and **Privacy Dark Studio**, plus **Smart Auto-Framing**, **Gesture Laser Pointer & Spotlight**, **Hand Energy Orb (AR)**, **Voice-Reactive Aura**, and **Presenter Lower-Third Badge**.
 6. **Screen-Share Stealth HUD & Private PiP Controller**: Automatically hides the in-page floating HUD during `getDisplayMedia` screen sharing so participants never see it, while offering a Pop-out Document Picture-in-Picture (`⧉`) mini controller for private access.
-7. **Private AI Meeting Copilot (BYO OpenAI API Key)**: Listens to live meeting captions/speech for incoming questions, streams fast `gpt-4o-mini` answers via the isolated extension background worker directly into your private Shadow DOM HUD or PiP window (never drawn on the webcam or visible during screen share).
+7. **Private AI Meeting Copilot (Free ChatGPT Account or OpenAI API Key)**: Detects spoken or live-captioned questions in multiple languages (English, Bengali, Arabic, Hindi, Urdu, Spanish, French, German, Japanese, Chinese) and streams fast, ready-to-speak answers in your chosen language privately in the Shadow DOM HUD or PiP window (never drawn on the webcam or visible during screen share).
+8. **Zero-Scroll 3-Tab UI**: Organized into Vanish, Studio FX, and AI Copilot tabs in both the extension popup and floating HUD.
 
 ## Official Store Distribution
 - Chrome Web Store: https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak
