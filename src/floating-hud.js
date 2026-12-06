@@ -347,7 +347,7 @@
         .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(15, 23, 42, 0.18));
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.34));
           color: #f8fafc;
           backdrop-filter: blur(38px) saturate(210%);
           -webkit-backdrop-filter: blur(38px) saturate(210%);
@@ -368,8 +368,9 @@
           color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.22));
+          background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.38));
           color: #f8fafc;
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
           backdrop-filter: blur(42px) saturate(220%);
           -webkit-backdrop-filter: blur(42px) saturate(220%);
           border: 1.5px solid rgba(255, 255, 255, 0.38);
