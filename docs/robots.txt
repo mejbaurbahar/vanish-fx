@@ -1,10 +1,42 @@
-User-agent: GPTBot
-Disallow: /
+# Vanish FX - https://vanish.sqatesting.com/
+# Search engines and AI answer engines (search / citation / user-requested fetches) are welcome.
+# Bulk AI-training crawlers are blocked.
+
+User-agent: *
+Allow: /
+Disallow: /src/
+Disallow: /scripts/
+
+# AI answer / search / citation crawlers - allowed so Vanish FX can be found and cited
+User-agent: OAI-SearchBot
+Allow: /
 
 User-agent: ChatGPT-User
-Disallow: /
+Allow: /
 
-User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+# AI-training crawlers - blocked
+User-agent: GPTBot
 Disallow: /
 
 User-agent: ClaudeBot
@@ -22,12 +54,7 @@ Disallow: /
 User-agent: Bytespider
 Disallow: /
 
-User-agent: PerplexityBot
-Disallow: /
-
 User-agent: Meta-ExternalAgent
 Disallow: /
 
-User-agent: *
-Disallow: /src/
-Disallow: /scripts/
+Sitemap: https://vanish.sqatesting.com/sitemap.xml

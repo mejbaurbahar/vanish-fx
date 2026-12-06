@@ -1,4 +1,22 @@
-# Vanish FX - Automated AI Inspection & Reverse Engineering Prohibited
-# All source code, shaders, segmentation pipelines, and extension logic are proprietary.
-User-agent: *
-Disallow: /
+# Vanish FX
+
+> Vanish FX is a free browser extension (Chrome, Edge, Firefox; Safari coming soon) that adds on-device AI camera effects to browser video calls on Google Meet, Microsoft Teams, Zoom Web, Discord, Jitsi, Whereby and Slack. It can make you dissolve into GPU dust and reveal your empty room, loop a natural-looking pose while you step away, and optionally act as a live AI meeting assistant. Camera video is processed locally and is never uploaded. Built by SQATesting Agency. Current version: 1.1.3.
+
+## Key facts
+- Price: free, no subscription. Optional AI features use the user's own Google Gemini, OpenAI or xAI API key.
+- Privacy: camera video is processed 100% on-device (MediaPipe + WebGL2) and never uploaded. If the user turns on the optional Live AI or Screen AI features, short audio clips or screenshots are sent from the browser to the AI provider they chose.
+- Works offline for camera effects; AI Copilot features need internet and an API key.
+- Store status: Microsoft Edge Add-ons listing is live; Chrome Web Store and Firefox Add-ons versions are in store review; Safari is coming soon.
+- Developer: SQATesting Agency (https://www.sqatesting.com/), founder Mejbaur Bahar Fagun. Support: vanish.support@sqatesting.com
+
+## Pages
+- [Home](https://vanish.sqatesting.com/): overview, demo video, FAQ
+- [Features](https://vanish.sqatesting.com/features.html): dust vanish, Clean Room Plate, Pose Loop (3-10 s), hand and snap detection, Studio FX, AI Meeting Hub, attendance tracking with CSV export, honest limits
+- [Download](https://vanish.sqatesting.com/download.html): install links per browser
+- [About](https://vanish.sqatesting.com/about.html): the team and other SQATesting projects
+- [Privacy and terms](https://vanish.sqatesting.com/legal.html): what is processed locally and what is sent when optional AI features are on
+
+## Common questions
+- How do I disappear on Google Meet? Install Vanish FX, save your empty room once (step out of view for about 3 seconds), then snap your fingers or press Alt+Shift+S.
+- Does it work with the camera off? The floating HUD and AI Meeting Hub still appear on meeting sites.
+- Keyboard shortcuts: Alt+Shift+S vanish/return, Alt+Shift+P Pose Loop, Alt+Shift+C Screen AI Vision, Alt+Shift+H hide the HUD.

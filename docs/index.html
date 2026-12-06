@@ -19,17 +19,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vanish FX® – AI Camera Effects Extension for Google Meet, Teams &amp; Zoom</title>
-  <meta name="description" content="Vanish FX is a privacy-first AI camera effects extension for Google Meet, Microsoft Teams, Zoom Web, and Discord. Trigger a Thanos-style GPU dust disappearance, Clean Room Plate, or 3s–10s webcam Pose Loop 100% on-device." />
+  <meta name="description" content="Vanish FX is a privacy-first AI camera effects extension for Google Meet, Microsoft Teams, Zoom Web, and Discord. Trigger a Thanos-style GPU dust disappearance, Clean Room Plate, or 3s–10s webcam Pose Loop. Camera video is processed on-device and never uploaded." />
   <meta name="keywords" content="AI camera effects extension, Google Meet camera effects, AI webcam effects, webcam disappearance effect, Thanos snap webcam effect, webcam pose loop, empty room background effect, privacy-first webcam extension, on-device AI camera effects, Vanish FX, sqatesting.com" />
   <meta name="author" content="SQATesting Agency (sqatesting.com)" />
   <meta name="theme-color" content="#101322" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="https://vanish.sqatesting.com/" />
+  <link rel="alternate" hreflang="en" href="https://vanish.sqatesting.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://vanish.sqatesting.com/" />
   <link rel="alternate" type="text/plain" title="LLMs.txt" href="https://vanish.sqatesting.com/llms.txt" />
   <link rel="icon" type="image/png" sizes="48x48" href="assets/icon48.png" />
   <link rel="apple-touch-icon" sizes="128x128" href="assets/icon128.png" />
-  <link rel="preload" as="video" href="assets/vanish-demo.mp4" type="video/mp4" />
-  <meta property="og:type" content="website" />
+    <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Vanish FX®" />
   <meta property="og:title" content="Vanish FX® – AI Camera Effects for Video Calls" />
@@ -87,13 +88,19 @@
         "applicationSubCategory": "Browser Extension",
         "operatingSystem": "Chrome, Firefox, Microsoft Edge, macOS (Safari)",
         "url": "https://vanish.sqatesting.com/",
-        "downloadUrl": "https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak",
+        "downloadUrl": "https://vanish.sqatesting.com/download.html",
         "installUrl": "https://vanish.sqatesting.com/download.html",
         "image": "https://vanish.sqatesting.com/assets/og-image.png",
-        "screenshot": "https://vanish.sqatesting.com/assets/og-image.png",
-        "softwareVersion": "1.1.1",
+        "screenshot": [
+          "https://vanish.sqatesting.com/assets/previews/screenshot-single-participant.jpg",
+          "https://vanish.sqatesting.com/assets/previews/screenshot-multi-participant.jpg"
+        ],
+        "softwareVersion": "1.1.3",
+        "dateModified": "2026-12-06",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
         "keywords": "AI camera effects extension, Google Meet camera effects, Thanos snap webcam effect, webcam pose loop, empty room background effect, privacy-first webcam extension, WebGL2 dust particles, AI meeting copilot, meeting attendance tracker",
-        "description": "Vanish FX is a free, 100% on-device AI camera effects & live meeting copilot extension featuring 8,000+ WebGL2 GPU dust particles, Clean Room Plate, 3s–10s Pose Loop, Auto AI Meeting Hub (works with camera off), live speaker language detection, and Meeting Attendance CSV tracking.",
+        "description": "Vanish FX is a free AI camera effects browser extension (video processed 100% on-device) with an optional live meeting copilot featuring 8,000+ WebGL2 GPU dust particles, Clean Room Plate, 3s–10s Pose Loop, Auto AI Meeting Hub (works with camera off), live speaker language detection, and Meeting Attendance CSV tracking.",
         "featureList": [
           "21-point MediaPipe HandLandmarker + acoustic transient Finger Snap, Clap & Wave detection",
           "8,000+ WebGL2 GPU-instanced dust disintegration and zero-person empty room reconstruction",
@@ -103,7 +110,7 @@
           "Real-Time Meeting Attendance Tracker with 1-second live timer, join/leave/rejoin counts, avatars, and 1-click CSV export",
           "Free-tier rate-limit retry & cross-provider fallback (Gemini, OpenAI, Grok) plus muted-mic guard",
           "Solid & Frosted Glassy Screen UI themes, Screen AI Vision (Alt+Shift+C), and Stealth HUD toggle (Alt+Shift+H)",
-          "100% on-device camera processing with zero cloud video uploads"
+          "100% on-device camera processing with no cloud video uploads. Optional Live AI and Screen AI send audio clips or screenshots only to the AI provider you choose, using your own API key"
         ],
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "author": { "@id": "https://www.sqatesting.com/#organization" },
@@ -122,6 +129,16 @@
         "mainEntity": [
           {
             "@type": "Question",
+            "name": "Is Vanish FX free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Vanish FX is free to use for personal and commercial video calls with no subscription. The optional AI Copilot features use your own API key from Google Gemini, OpenAI or xAI, which may have their own free-tier limits or costs." }
+          },
+          {
+            "@type": "Question",
+            "name": "Who makes Vanish FX?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX is built by SQATesting Agency (sqatesting.com), a software development, QA automation, cyber security and AI agents agency founded by Mejbaur Bahar Fagun." }
+          },
+          {
+            "@type": "Question",
             "name": "What is Vanish FX?",
             "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX is a free, on-device AI camera effects browser extension by SQATesting Agency that adds GPU-powered dust disintegration, Clean Room Plate background replacement, and 3s–10s Pose Loops to live browser video calls." }
           },
@@ -133,7 +150,7 @@
           {
             "@type": "Question",
             "name": "Does any video leave my device?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Never. MediaPipe segmentation, HandLandmarker, acoustic snap fusion, and WebGL2 rendering all run 100% locally inside your browser tab with zero remote uploads." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Your camera video is processed 100% on your device by MediaPipe and WebGL2 and is never uploaded. The optional Live AI and Screen AI features are different: when you turn them on, short audio clips or screenshots are sent to the AI provider you chose (Google Gemini, OpenAI or xAI) using your own API key. Leave them off and nothing leaves your browser." }
           },
           {
             "@type": "Question",
@@ -148,7 +165,7 @@
           {
             "@type": "Question",
             "name": "How does Clean Room Plate work?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX captures background-only frames when your room is empty or via 1-click 3-second temporal median Clean Room Capture, preserving full-resolution wall and room textures with zero silhouette halo." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX captures background-only frames when your room is empty (or via a 1-click 3-second temporal median Clean Room capture) and keeps the real wall and furniture texture. It checks the saved room against today's camera view, and ignores it if the camera has moved." }
           },
           {
             "@type": "Question",
@@ -158,7 +175,7 @@
           {
             "@type": "Question",
             "name": "Does Vanish FX work offline?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Yes, for all AI camera processing. Once installed, the MediaPipe models and WebAssembly runtime are bundled locally inside the extension package, requiring no external AI APIs." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Camera effects (dust vanish, Clean Room Plate, Pose Loop) work without internet because the MediaPipe models and WebAssembly runtime are bundled inside the extension. Optional AI Copilot and Live AI features need an internet connection and your own API key." }
           },
           {
             "@type": "Question",
@@ -173,7 +190,7 @@
           {
             "@type": "Question",
             "name": "Which browsers support Vanish FX?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX is available for Google Chrome (and Chromium browsers like Brave and Arc), Mozilla Firefox, and Microsoft Edge, with Apple Safari for macOS coming soon." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Vanish FX 1.1.3 is built for Google Chrome (and Chromium browsers like Brave and Arc), Mozilla Firefox and Microsoft Edge. Microsoft Edge Add-ons has a live listing; the Chrome Web Store and Firefox Add-ons versions are in store review. Apple Safari for macOS is coming soon." }
           }
         ]
       }
@@ -355,7 +372,7 @@
           <span class="dog-ear"></span>
           <div class="stat">100%</div>
           <h3>On-Device Private</h3>
-          <p>Zero video or audio ever leaves your computer. Works on Google Meet, Teams, Zoom, Discord &amp; more.</p>
+          <p>Camera video never leaves your computer. Optional AI features use only the provider you choose. Works on Google Meet, Teams, Zoom, Discord &amp; more.</p>
         </div>
       </div>
     </div>
@@ -370,7 +387,7 @@
         <p>Snap your fingers to dissolve into 8,000+ GPU dust particles, reveal your clean room, and seamlessly return.</p>
       </div>
       <div class="demo-video-card reveal">
-        <video controls playsinline preload="auto">
+        <video controls playsinline preload="metadata" poster="assets/og-image.png">
           <source src="assets/vanish-demo.mp4" type="video/mp4" />
         </video>
       </div>
@@ -439,40 +456,37 @@
     </div>
   </section>
 
-  <!-- Section 4: Reviews -->
-  <section class="grid-section" id="reviews" style="padding-top:20px;">
+  <!-- Section 4: Use cases -->
+  <section class="grid-section" id="use-cases" style="padding-top:20px;">
     <div class="container">
       <div class="section-intro reveal">
-        <span class="eyebrow">Reviews</span>
-        <h2>USERS LIKED<br />THE MAGIC</h2>
+        <span class="eyebrow">Use cases</span>
+        <h2>WHEN PEOPLE<br />USE VANISH FX</h2>
       </div>
       <div class="reviews-grid reveal">
         <div class="review-card">
           <span class="card-pin"></span>
           <span class="dog-ear-orange"></span>
-          <div style="font-weight:700;font-size:14px;">Sarah M.</div>
-          <div style="font-size:12px;color:var(--muted);">Product Lead</div>
-          <div class="review-stars">★★★★★</div>
-          <div class="review-quote">“Snapped mid-standup and the whole team gasped.”</div>
-          <div class="review-body">The clean room plate stayed razor sharp and the dust dissolve ran at a smooth 30fps on Google Meet.</div>
+          <div style="font-weight:700;font-size:14px;">Stepping away mid-call</div>
+          <div style="font-size:12px;color:var(--muted);">Pose Loop</div>
+          <div class="review-quote">Grab a coffee without leaving a frozen frame.</div>
+          <div class="review-body">Record 3–10 seconds of yourself sitting naturally, loop it while you step away, and cross-fade back in over 850ms.</div>
         </div>
         <div class="review-card">
           <span class="card-pin"></span>
           <span class="dog-ear-orange"></span>
-          <div style="font-weight:700;font-size:14px;">Daniel R.</div>
-          <div style="font-size:12px;color:var(--muted);">Engineering Manager</div>
-          <div class="review-stars">★★★★★</div>
-          <div class="review-quote">“The Pose Loop return is completely invisible.”</div>
-          <div class="review-body">I can grab coffee with a 6-second loop and cross-fade back in without anyone noticing a cut.</div>
+          <div style="font-weight:700;font-size:14px;">A clean, empty room</div>
+          <div style="font-size:12px;color:var(--muted);">Clean Room Plate</div>
+          <div class="review-quote">Vanish in dust and leave only the room behind.</div>
+          <div class="review-body">Save your empty room once. Vanish FX checks it against today's camera view and ignores it if the camera moved.</div>
         </div>
         <div class="review-card">
           <span class="card-pin"></span>
           <span class="dog-ear-orange"></span>
-          <div style="font-weight:700;font-size:14px;">Ayesha K.</div>
-          <div style="font-size:12px;color:var(--muted);">Creative Director</div>
-          <div class="review-stars">★★★★★</div>
-          <div class="review-quote">“Zero false triggers when clapping or talking.”</div>
-          <div class="review-body">Hand + audio fusion strictly follows my Finger Snap setting, and everything runs 100% locally.</div>
+          <div style="font-weight:700;font-size:14px;">Meetings with a live assistant</div>
+          <div style="font-size:12px;color:var(--muted);">AI Copilot &amp; Attendance</div>
+          <div class="review-quote">Live captions, answers and a CSV of who joined.</div>
+          <div class="review-body">Optional and bring-your-own-key: AI answers and follow-up questions, plus join/leave tracking you can export.</div>
         </div>
       </div>
     </div>
@@ -503,6 +517,14 @@
           <div class="faq-a">Not usually. If the camera or mic hangs in every tab, even with the extension off, restart Chrome (and unplug a connected iPhone microphone). Then rejoin the call.</div>
         </div>
         <div class="faq-pill">
+          <div class="faq-q"><span>Is Vanish FX free?</span><span class="faq-plus">+</span></div>
+          <div class="faq-a">Yes. Vanish FX is free to use for personal and commercial video calls with no subscription. The optional AI Copilot features use your own API key from Google Gemini, OpenAI or xAI, which may have their own free-tier limits or costs.</div>
+        </div>
+        <div class="faq-pill">
+          <div class="faq-q"><span>Who makes Vanish FX?</span><span class="faq-plus">+</span></div>
+          <div class="faq-a">Vanish FX is built by SQATesting Agency (sqatesting.com), a software development, QA automation, cyber security and AI agents agency founded by Mejbaur Bahar Fagun.</div>
+        </div>
+        <div class="faq-pill">
           <div class="faq-q"><span>What is Vanish FX?</span><span class="faq-plus">+</span></div>
           <div class="faq-a">Vanish FX is a free, on-device AI camera effects browser extension by SQATesting Agency that adds GPU dust disintegration, Clean Room Plate replacement, and 3s–10s Pose Loops to live browser video calls.</div>
         </div>
@@ -512,7 +534,7 @@
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>Does any video leave my device?</span><span class="faq-plus">+</span></div>
-          <div class="faq-a">Never. MediaPipe segmentation, HandLandmarker, acoustic snap fusion, and WebGL2 rendering all run 100% locally inside your browser tab with zero remote uploads.</div>
+          <div class="faq-a">Your camera video is processed 100% on your device by MediaPipe and WebGL2 and is never uploaded. The optional Live AI and Screen AI features are different: when you turn them on, short audio clips or screenshots are sent to the AI provider you chose (Google Gemini, OpenAI or xAI) using your own API key. Leave them off and nothing leaves your browser.</div>
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>Which meeting apps work with Vanish FX?</span><span class="faq-plus">+</span></div>
@@ -524,7 +546,7 @@
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>How does Clean Room Plate work?</span><span class="faq-plus">+</span></div>
-          <div class="faq-a">Vanish FX captures background-only frames when your room is empty (or via 1-click 3-second temporal median Clean Room Capture) and preserves full-resolution wall textures with zero silhouette halo.</div>
+          <div class="faq-a">Vanish FX captures background-only frames when your room is empty (or via a 1-click 3-second temporal median Clean Room capture) and keeps the real wall and furniture texture. It checks the saved room against today's camera view, and ignores it if the camera has moved.</div>
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>Can I customize Pose Loop duration?</span><span class="faq-plus">+</span></div>
@@ -532,7 +554,7 @@
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>Does Vanish FX work offline?</span><span class="faq-plus">+</span></div>
-          <div class="faq-a">Yes, for all AI processing. Once installed, the MediaPipe models and WebAssembly runtime are bundled locally inside the extension package, requiring no external AI APIs.</div>
+          <div class="faq-a">Camera effects (dust vanish, Clean Room Plate, Pose Loop) work without internet because the MediaPipe models and WebAssembly runtime are bundled inside the extension. Optional AI Copilot and Live AI features need an internet connection and your own API key.</div>
         </div>
         <div class="faq-pill">
           <div class="faq-q"><span>Which browsers support Vanish FX?</span><span class="faq-plus">+</span></div>
