@@ -317,6 +317,7 @@
             <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to say next">💡 Answer</button>
             <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
             <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
+            <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
             <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
           </div>
           <div class="copilot-q" id="copilotQ">Listening for questions...</div>
@@ -591,6 +592,15 @@
       keepHostInViewport();
     });
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
+    q('copilotCcBtn').addEventListener('click', () => {
+      const ccBtn = document.querySelector(
+        'button[aria-label*="caption" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
+      );
+      if (ccBtn) {
+        ccBtn.click();
+        setTimeout(syncCcChip, 350);
+      }
+    });
     q('copilotSuggestBtn').addEventListener('click', () => {
       const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
       const prompt = tx
@@ -914,6 +924,24 @@
   let copilotPort = null;
   let copilotListener = null;
   let lastCopilotQuestion = '';
+  const copilotHistory = [];
+
+  function syncCcChip() {
+    if (!shadow) return;
+    const ccChip = shadow.getElementById('copilotCcBtn');
+    if (!ccChip) return;
+    const ccBtn = document.querySelector(
+      'button[aria-label*="caption" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
+    );
+    if (!ccBtn) {
+      ccChip.style.display = 'none';
+      return;
+    }
+    ccChip.style.display = '';
+    const isOn = ccBtn.getAttribute('aria-pressed') === 'true';
+    ccChip.textContent = isOn ? '💬 CC On' : '💬 Enable CC';
+    ccChip.style.color = isOn ? '#4ade80' : '#fbbf24';
+  }
 
   function hasActiveApiKey() {
     const provider = currentCfg.aiProvider === 'gemini' || currentCfg.aiProvider === 'grok' ? currentCfg.aiProvider : 'openai_api';
@@ -975,6 +1003,9 @@
     } catch (_) {}
 
     let full = '';
+    const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function'
+      ? copilotListener.getTranscriptText().slice(-1800)
+      : '';
     copilotPort = chrome.runtime.connect({ name: 'AI_COPILOT_STREAM' });
     copilotPort.onMessage.addListener((msg) => {
       if (!msg) return;
@@ -985,11 +1016,21 @@
           const pAns = pipWin.document.getElementById('pipCopilotA');
           if (pAns) pAns.textContent = full;
         }
+      } else if (msg.type === 'DONE') {
+        if (msgType === 'ASK' && full.trim()) {
+          copilotHistory.push({ q: question, a: full.trim() });
+          if (copilotHistory.length > 4) copilotHistory.shift();
+        }
       } else if (msg.type === 'ERROR') {
         aEl.textContent = `⚠️ ${msg.error}`;
       }
     });
-    copilotPort.postMessage({ type: msgType, question });
+    copilotPort.postMessage({
+      type: msgType,
+      question,
+      transcript: tx,
+      history: msgType === 'ASK' ? copilotHistory.slice(-3) : [],
+    });
   }
 
   function syncPipState() {
@@ -1110,6 +1151,7 @@
     if (isMeetingSite() || hasCallActivity) {
       if (!hostEl || !hostEl.isConnected) mountHud();
       updateHudVisibility();
+      syncCcChip();
     }
   }
 

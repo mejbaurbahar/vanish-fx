@@ -177,20 +177,37 @@ chrome.runtime.onConnect.addListener((port) => {
     }
 
     const sysPrompt = isScreen
-      ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3 short bullets. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+      ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3-4 short bullets. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
       : isNotes
         ? `Bot-free meeting note taker. From the meeting transcript, write crisp notes with 3 short sections: Summary, Action Items, and Follow-Up Email Draft. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
-        : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2 short bullet points (max 35 words total, zero intro, no thinking). ' +
+        : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2-4 crisp bullet points (concise, natural, zero intro/filler, never cut off mid-thought). Use meeting context if provided. ' +
           langRule +
           (copilotRole ? ` Role: ${copilotRole}` : '');
+
+    const transcriptCtx =
+      !isNotes && msg.transcript && !String(msg.question || '').includes(msg.transcript.slice(0, 80))
+        ? `Recent meeting transcript:\n${String(msg.transcript).slice(-1600)}\n\n`
+        : '';
+    const userPrompt = isScreen
+      ? `${transcriptCtx}${msg.question || 'Analyze this screen and provide the solution.'}`
+      : `${transcriptCtx}${msg.question}`;
+    const historyTurns = Array.isArray(msg.history) ? msg.history.slice(-3) : [];
 
     if (provider === 'gemini') {
       const gKey = activeKey;
       try {
-        const parts = [{ text: `${sysPrompt}\n\n${msg.question || 'Solve or summarize what is on this screen.'}` }];
+        const contents = [];
+        for (const h of historyTurns) {
+          if (h && h.q && h.a) {
+            contents.push({ role: 'user', parts: [{ text: String(h.q) }] });
+            contents.push({ role: 'model', parts: [{ text: String(h.a) }] });
+          }
+        }
+        const parts = [{ text: `${sysPrompt}\n\n${userPrompt}` }];
         if (isScreen && screenBase64) {
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: screenBase64 } });
         }
+        contents.push({ role: 'user', parts });
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(gKey)}`,
           {
@@ -198,8 +215,8 @@ chrome.runtime.onConnect.addListener((port) => {
             signal: activeController.signal,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 380 : 220 },
+              contents,
+              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 520 : isScreen ? 360 : 260 },
             }),
           }
         );
@@ -253,18 +270,26 @@ chrome.runtime.onConnect.addListener((port) => {
           model,
           stream: true,
           temperature: 0.2,
-          max_tokens: isNotes ? 380 : isScreen ? 220 : 110,
+          max_tokens: isNotes ? 520 : isScreen ? 360 : 260,
           messages: [
             { role: 'system', content: sysPrompt },
+            ...historyTurns.flatMap((h) =>
+              h && h.q && h.a
+                ? [
+                    { role: 'user', content: String(h.q) },
+                    { role: 'assistant', content: String(h.a) },
+                  ]
+                : []
+            ),
             isScreen
               ? {
                   role: 'user',
                   content: [
-                    { type: 'text', text: msg.question || 'Analyze this screen and provide the solution.' },
+                    { type: 'text', text: userPrompt },
                     { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${screenBase64}` } },
                   ],
                 }
-              : { role: 'user', content: msg.question },
+              : { role: 'user', content: userPrompt },
           ],
         }),
       });

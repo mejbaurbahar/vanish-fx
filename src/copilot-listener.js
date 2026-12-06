@@ -7,7 +7,7 @@
     /^(you have joined|no one else is here|your camera is|your microphone is|your hand is|meeting details|turn on|turn off|leave call|active|vanished|ready|capturing)/i;
 
   const QUESTION_START_RE =
-    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|explain|describe|walk me through|what's|how's|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
+    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
   class MeetingCopilotListener {
     constructor(onQuestion, onTranscript) {
@@ -132,16 +132,25 @@
       if (!this._isQuestion(candidate)) return;
 
       clearTimeout(this.settleTimer);
+      const hasQuestionMark = /[?؟？]\s*$/.test(candidate);
+      const settleMs = hasQuestionMark ? 450 : 1050;
       this.settleTimer = setTimeout(() => {
         this._submitQuestion(candidate);
-      }, 350);
+      }, settleMs);
     }
 
     _submitQuestion(q) {
       const norm = q.toLowerCase().trim();
       const now = Date.now();
-      if (norm === this.lastAskedText && now - this.lastAskedAt < 8000) return;
-      if (now - this.lastAskedAt < 2500) return;
+      const isExtendedFollowup =
+        this.lastAskedText &&
+        norm.startsWith(this.lastAskedText) &&
+        norm.length >= this.lastAskedText.length + 8 &&
+        now - this.lastAskedAt < 7000;
+      if (!isExtendedFollowup) {
+        if (norm === this.lastAskedText && now - this.lastAskedAt < 8000) return;
+        if (now - this.lastAskedAt < 2500) return;
+      }
       this.lastAskedText = norm;
       this.lastAskedAt = now;
       if (typeof this.onQuestion === 'function') {
