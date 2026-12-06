@@ -193,12 +193,12 @@ chrome.runtime.onConnect.addListener((port) => {
     }
 
     const sysPrompt = isScreen
-      ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3-4 short bullets. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+      ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3-4 short bullets. Never use ** markdown asterisks; use plain text labels. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
       : isNotes
-        ? `Bot-free meeting note taker. From the meeting transcript, write crisp notes with 3 short sections: Summary, Action Items, and Follow-Up Email Draft. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+        ? `Bot-free meeting note taker. From the meeting transcript, write crisp notes with 3 short sections: Summary, Action Items, and Follow-Up Email Draft. Never use ** markdown asterisks. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
         : isCoach
-          ? `Private live meeting coach. Based on what others said in the meeting, provide two crisp sections:\n1) Questions to Ask Them (2-3 sharp, relevant follow-up questions to ask right now)\n2) Suggested Answer / Talking Points (2-3 ready-to-speak bullets you can say).\nZero filler. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
-          : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2-4 crisp bullet points (concise, natural, zero intro/filler, never cut off mid-thought). Use meeting context if provided. ' +
+          ? `Private live meeting coach. Based on what others said in the meeting, provide two crisp sections:\n1) Questions to Ask Them (2-3 sharp, relevant follow-up questions to ask right now)\n2) Suggested Answer / Talking Points (2-3 ready-to-speak bullets you can say).\nZero filler. Never use ** markdown asterisks. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+          : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2-4 crisp bullet points (concise, natural, zero intro/filler, never cut off mid-thought). Never use ** markdown asterisks. Use meeting context if provided. ' +
             langRule +
             (copilotRole ? ` Role: ${copilotRole}` : '');
 

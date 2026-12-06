@@ -41,6 +41,8 @@
       this.lastCoachAt = 0;
       this.lastCoachLen = 0;
       this.detectedLang = 'English';
+      this.pendingCap = null;
+      this.pendingTimer = null;
       this.transcript = [];
       this.settleTimer = null;
       this.coachTimer = null;
@@ -102,7 +104,12 @@
 
       if (this.enabled && this.canAsk) {
         if (langChanged && this.recognition) {
-          this._stopSpeechFallback();
+          if (this.pendingTimer) {
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = null;
+      }
+      this.pendingCap = null;
+      this._stopSpeechFallback();
         }
         this.start();
       } else {
@@ -130,6 +137,11 @@
         clearTimeout(this.coachTimer);
         this.coachTimer = null;
       }
+      if (this.pendingTimer) {
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = null;
+      }
+      this.pendingCap = null;
       this._stopSpeechFallback();
     }
 
@@ -185,6 +197,15 @@
       return null;
     }
 
+    _flushPendingCaption() {
+      if (!this.pendingCap || !this.pendingCap.text) return;
+      const { text, speaker } = this.pendingCap;
+      this.pendingCap = null;
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+      this._recordLine(text, speaker);
+    }
+
     _scanCaptions() {
       if (!this.enabled || !this.canAsk) return;
       const cap = this._extractLatestCaption();
@@ -194,7 +215,22 @@
       // Take the last sentence/clause from rolling captions (supports ., ?, !, ؟, ？, ।)
       const parts = cap.text.split(/(?<=[.?!؟？।])\s+/);
       const candidate = (parts[parts.length - 1] || cap.text).trim();
-      this._recordLine(candidate, cap.speaker);
+
+      // If speaker changed, flush previous speaker's completed utterance immediately
+      if (this.pendingCap && this.pendingCap.speaker !== cap.speaker) {
+        this._flushPendingCaption();
+      }
+
+      const endsSentence = /[.?!؟？।]\s*$/.test(candidate);
+      if (endsSentence) {
+        this.pendingCap = { text: candidate, speaker: cap.speaker };
+        this._flushPendingCaption();
+      } else {
+        this.pendingCap = { text: candidate, speaker: cap.speaker };
+        clearTimeout(this.pendingTimer);
+        this.pendingTimer = setTimeout(() => this._flushPendingCaption(), 1300);
+      }
+
       if (!this._isQuestion(candidate)) return;
 
       clearTimeout(this.settleTimer);

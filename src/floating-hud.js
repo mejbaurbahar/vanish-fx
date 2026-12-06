@@ -283,32 +283,66 @@
         }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: rgba(255, 255, 255, 0.56);
-          backdrop-filter: blur(18px) saturate(165%);
-          border-color: rgba(255, 255, 255, 0.55);
+          background: rgba(15, 23, 42, 0.28);
+          color: #f8fafc;
+          backdrop-filter: blur(26px) saturate(185%);
+          -webkit-backdrop-filter: blur(26px) saturate(185%);
+          border: 1.5px solid rgba(255, 255, 255, 0.36);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.32);
+        }
+        .glass-ui .drag,
+        .glass-ui .btn-icon {
+          color: #f8fafc;
+        }
+        .glass-ui .btn-icon {
+          background: rgba(255, 255, 255, 0.14);
+          border-color: rgba(255, 255, 255, 0.28);
         }
         .glass-ui .drawer {
-          background: rgba(250, 249, 246, 0.68);
-          backdrop-filter: blur(20px) saturate(165%);
-          border-color: rgba(255, 255, 255, 0.55);
+          background: rgba(15, 23, 42, 0.36);
+          color: #f8fafc;
+          backdrop-filter: blur(28px) saturate(185%);
+          -webkit-backdrop-filter: blur(28px) saturate(185%);
+          border: 1.5px solid rgba(255, 255, 255, 0.35);
+          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+        }
+        .glass-ui .drawer .lbl,
+        .glass-ui .drawer .trow,
+        .glass-ui .drawer .sensor-item,
+        .glass-ui .drawer .d-title {
+          color: #f8fafc;
         }
         .glass-ui .drawer .room-box,
         .glass-ui .drawer .sensor-strip,
         .glass-ui .drawer .mode-card,
+        .glass-ui .drawer .hud-tab,
+        .glass-ui .drawer .dir,
         .glass-ui .drawer select,
         .glass-ui .drawer input {
-          background: rgba(255, 255, 255, 0.65);
-          backdrop-filter: blur(10px);
+          background: rgba(255, 255, 255, 0.12);
+          color: #f8fafc;
+          border-color: rgba(255, 255, 255, 0.26);
+          backdrop-filter: blur(12px);
+        }
+        .glass-ui .drawer select option { background: #0f172a; color: #f8fafc; }
+        .glass-ui .drawer .mode-card.active,
+        .glass-ui .drawer .hud-tab.active,
+        .glass-ui .drawer .dir.active {
+          background: rgba(217, 255, 78, 0.85);
+          color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: rgba(11, 15, 28, 0.56);
-          backdrop-filter: blur(22px) saturate(170%);
-          border-color: rgba(56, 189, 248, 0.65);
+          background: rgba(11, 15, 28, 0.34);
+          backdrop-filter: blur(28px) saturate(185%);
+          -webkit-backdrop-filter: blur(28px) saturate(185%);
+          border: 1.5px solid rgba(56, 189, 248, 0.55);
+          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
         }
         .glass-ui .tx-pane,
         .glass-ui .ai-pane {
-          background: rgba(15, 23, 42, 0.48);
-          backdrop-filter: blur(10px);
+          background: rgba(15, 23, 42, 0.28);
+          border-color: rgba(255, 255, 255, 0.16);
+          backdrop-filter: blur(12px);
         }
         .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; gap: 6px; }
         .copilot-head:active { cursor: grabbing; }
@@ -645,6 +679,8 @@
     q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
     q('hudGearBtn').addEventListener('click', () => {
+      const opening = !q('drawer').classList.contains('open');
+      if (opening) q('copilotCard').classList.remove('open');
       q('drawer').classList.toggle('open');
       keepHostInViewport();
     });
@@ -678,6 +714,8 @@
     q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
 
     q('hudCopilotBtn').addEventListener('click', () => {
+      const opening = !q('copilotCard').classList.contains('open');
+      if (opening) q('drawer').classList.remove('open');
       q('copilotCard').classList.toggle('open');
       keepHostInViewport();
     });
@@ -1254,12 +1292,43 @@
     }
   }
 
+  function renderFormattedAi(el, rawText) {
+    if (!el) return;
+    const clean = (rawText || '').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+    const lines = clean.split('\n');
+    el.innerHTML = '';
+    for (const line of lines) {
+      const div = document.createElement('div');
+      div.style.marginBottom = '3px';
+      const trimmed = line.trim();
+      if (!trimmed) {
+        div.style.height = '4px';
+      } else {
+        // Safely render only <strong> tags from **...**
+        const parts = trimmed.split(/(<b>.*?<\/b>)/g);
+        for (const p of parts) {
+          if (p.startsWith('<b>') && p.endsWith('</b>')) {
+            const st = document.createElement('strong');
+            st.style.color = '#d9ff4e';
+            st.textContent = p.slice(3, -4);
+            div.appendChild(st);
+          } else {
+            div.appendChild(document.createTextNode(p.replace(/\*\*/g, '')));
+          }
+        }
+      }
+      el.appendChild(div);
+    }
+  }
+
   function askCopilot(question, msgType = 'ASK', isAuto = false) {
     if (!shadow) return;
     const qEl = shadow.getElementById('copilotQ');
     const aEl = shadow.getElementById('copilotA');
     const swBtn = shadow.getElementById('copilotSwitchFree');
     const card = shadow.getElementById('copilotCard');
+    const drawer = shadow.getElementById('drawer');
+    if (drawer) drawer.classList.remove('open');
     lastCopilotQuestion = question;
     card.classList.add('open');
     keepHostInViewport();
@@ -1298,10 +1367,10 @@
       if (!msg) return;
       if (msg.type === 'DELTA' || msg.type === 'REPLACE') {
         full = msg.type === 'REPLACE' ? msg.text : full + msg.text;
-        aEl.textContent = full;
+        renderFormattedAi(aEl, full);
         if (pipWin && !pipWin.closed) {
           const pAns = pipWin.document.getElementById('pipCopilotA');
-          if (pAns) pAns.textContent = full;
+          if (pAns) pAns.textContent = full.replace(/\*\*/g, '');
         }
       } else if (msg.type === 'DONE') {
         if (msgType === 'ASK' && full.trim()) {
