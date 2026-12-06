@@ -266,9 +266,10 @@
         .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
         .copilot-card {
           display: none;
-          width: min(580px, calc(100vw - 24px));
+          margin-bottom: 10px;
+          width: min(630px, calc(100vw - 24px));
           max-width: calc(100vw - 24px);
-          max-height: calc(100vh - 76px);
+          max-height: calc(100vh - 82px);
           overflow-y: auto;
           box-sizing: border-box;
           background: rgba(11, 15, 28, 0.96);
@@ -281,6 +282,42 @@
           gap: 8px;
           backdrop-filter: blur(12px);
         }
+        .copilot-card .feat-card,
+        .copilot-card .sensors,
+        .copilot-card .room-box {
+          background: #0f172a;
+          border: 1px solid #1e293b;
+          color: #f8fafc;
+          box-shadow: none;
+        }
+        .copilot-card .feat-title,
+        .copilot-card .trow,
+        .copilot-card .sensor-item,
+        .copilot-card .lbl { color: #e2e8f0; }
+        .copilot-card .sub-title { color: #94a3b8; }
+        .copilot-card .mode-card,
+        .copilot-card .dir,
+        .copilot-card select,
+        .copilot-card input[type="text"],
+        .copilot-card input[type="password"] {
+          background: #1e293b;
+          color: #f8fafc;
+          border: 1px solid #334155;
+        }
+        .copilot-card .mode-card.active,
+        .copilot-card .dir.active {
+          background: #d9ff4e;
+          color: #0b0b12;
+          border-color: #d9ff4e;
+        }
+        .copilot-card .badge {
+          background: #1e293b;
+          color: #e2e8f0;
+          border: 1px solid #334155;
+        }
+        .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
+        .copilot-card .key-btn { background: #38bdf8; color: #0b0b12; }
+        .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
           background: rgba(15, 23, 42, 0.42);
@@ -416,11 +453,13 @@
       </style>
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
-          <div class="copilot-head" id="copilotDragHead" title="Drag AI Hub">
-            <span>🤖 AI MEETING HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
+          <div class="copilot-head" id="copilotDragHead" title="Drag Vanish FX Hub">
+            <span>🤖 VANISH HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
             <div class="hub-tabs">
               <button type="button" class="hub-tab active" data-hubtab="ai">🧠 Live AI</button>
               <button type="button" class="hub-tab" data-hubtab="att">👥 Attendance</button>
+              <button type="button" class="hub-tab" data-hubtab="cam">🫰 Camera &amp; FX</button>
+              <button type="button" class="hub-tab" data-hubtab="cfg">⚙ Settings</button>
             </div>
             <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
           </div>
@@ -463,7 +502,7 @@
                 <button type="button" class="copilot-chip" id="attCsvBtn" style="color:#4ade80;">📥 Export CSV</button>
               </div>
             </div>
-            <div style="max-height:220px;overflow-y:auto;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:4px;">
+            <div style="max-height:260px;overflow-y:auto;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:4px;">
               <table class="att-table">
                 <thead>
                   <tr><th>Participant</th><th>Status</th><th>Joined</th><th>Left</th><th>Rejoins</th><th>Total</th></tr>
@@ -474,22 +513,13 @@
               </table>
             </div>
           </div>
-        </div>
-        <div class="drawer" id="drawer">
-          <div class="ticker">
-            <div class="ticker-track">
-              <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
-              <span>VANISH FX IS LIVE</span><span>∞</span><span>DISAPPEAR. REAPPEAR.</span><span>∞</span>
-            </div>
-          </div>
-          <div class="d-body">
-            <div class="d-head">
-              <div class="d-title">VANISH <span class="badge" id="hudRoomBadge">Auto Room</span></div>
+          <div class="hub-panel" data-hubpanel="cam" style="max-height:360px;overflow-y:auto;padding-right:2px;">
+            <div class="d-head" style="cursor:default;">
+              <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span></div>
               <label style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;cursor:pointer;">
-                <input type="checkbox" id="hudEnabled" checked /> ON
+                <input type="checkbox" id="hudEnabled" checked /> Enabled
               </label>
             </div>
-
             <div class="sensors">
               <div class="sensor-item">
                 <span id="hudHandIcon">✋</span>
@@ -500,54 +530,173 @@
                 <div class="mic-bar-bg"><div class="mic-bar" id="hudMicBar"></div></div>
               </div>
             </div>
-
-            <div class="hud-tabs">
-              <button type="button" class="hud-tab active" data-htab="vanish">🫰 Vanish &amp; UI</button>
-              <button type="button" class="hud-tab" data-htab="studio">✨ Camera FX</button>
-              <button type="button" class="hud-tab" data-htab="copilot">🤖 AI &amp; Keys</button>
-            </div>
-
-            <div class="hud-panel active" data-hpanel="vanish">
-              <div class="feat-card">
-                <div class="feat-head">
-                  <span class="feat-title">Main · Vanish &amp; Pose</span>
-                  <span class="sub-title">Camera Effects</span>
+            <div class="feat-card">
+              <div class="feat-head">
+                <span class="feat-title">Main · Vanish &amp; Pose</span>
+                <span class="sub-title">Trigger &amp; Action</span>
+              </div>
+              <div class="mode-grid" id="hudTriggerGrid">
+                <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
+                <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
+                <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
+                <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl">When Triggered</span>
+                  <select id="hudAction">
+                    <option value="vanish">Hide Me (Empty Room)</option>
+                    <option value="loop">Loop My Pose (AFK)</option>
+                  </select>
                 </div>
                 <div class="field">
-                  <span class="lbl">Trigger Mode (Sub-option)</span>
-                  <div class="mode-grid" id="hudTriggerGrid">
-                    <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
-                    <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
-                    <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
-                    <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
-                  </div>
-                </div>
-
-                <div class="row2">
-                  <div class="field">
-                    <span class="lbl">When Triggered</span>
-                    <select id="hudAction">
-                      <option value="vanish">Hide Me (Empty Room)</option>
-                      <option value="loop">Loop My Pose (AFK)</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <span class="lbl">Keyboard Shortcut</span>
-                    <select id="hudHotkey">
-                      <option value="Alt+Shift+S">Alt+Shift+S</option>
-                      <option value="Alt+Shift+V">Alt+Shift+V</option>
-                      <option value="Alt+Shift+X">Alt+Shift+X</option>
-                      <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
-                    </select>
+                  <span class="lbl">Dust Direction</span>
+                  <div class="dirs" id="hudDirs">
+                    <button type="button" class="dir active" data-dir="right">R</button>
+                    <button type="button" class="dir" data-dir="left">L</button>
+                    <button type="button" class="dir" data-dir="up">U</button>
+                    <button type="button" class="dir" data-dir="swirl">S</button>
                   </div>
                 </div>
               </div>
-
-              <div class="feat-card">
-                <div class="feat-head">
-                  <span class="feat-title">Sub · Display &amp; Theme</span>
-                  <span class="sub-title">HUD Style</span>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
+                  <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
                 </div>
+                <div class="field">
+                  <span class="lbl"><span>Disappear</span><b id="hudDurVal">2.2s</b></span>
+                  <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl"><span>Pose Time</span><b id="hudPoseDurVal">3s</b></span>
+                  <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
+                </div>
+                <div class="field">
+                  <span class="lbl">Pose Region</span>
+                  <select id="hudPosePart">
+                    <option value="full">Full Camera</option>
+                    <option value="upper">Upper Body</option>
+                    <option value="person">Person Only</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl"><span>Room Capture</span><b id="hudCleanDurVal">3s</b></span>
+                  <input type="range" id="hudCleanDur" min="2" max="10" step="1" value="3" />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button type="button" class="room-btn" id="hudCaptureRoom">📸 Save Empty Room</button>
+                </div>
+              </div>
+              <div class="lbl" id="hudCaptureStatus">Step out of view to save your real empty room</div>
+            </div>
+            <div class="feat-card">
+              <div class="feat-head">
+                <span class="feat-title">Main · Studio FX</span>
+                <span class="sub-title">Shaders &amp; Overlays</span>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl">Camera Mode</span>
+                  <select id="hudFxMode">
+                    <option value="none">Normal Camera</option>
+                    <option value="privacyBlur">Privacy Room Blur</option>
+                    <option value="privacyDark">Privacy Dark Studio</option>
+                    <option value="cinema">Cinema Studio Light</option>
+                    <option value="hologram">Hologram Mode</option>
+                    <option value="cyberpunk">Cyberpunk Neon</option>
+                    <option value="echo">Motion Echo Trails</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <span class="lbl">Presenter Badge</span>
+                  <input type="text" id="hudPresenterName" placeholder="e.g. Alex · Host" maxlength="36" style="padding:5px 8px;border-radius:8px;font-size:11px;" />
+                </div>
+              </div>
+              <div class="row2">
+                <label class="trow"><span>Auto-Framing</span><input type="checkbox" id="hudAutoFrame" /></label>
+                <label class="trow"><span>Gesture Laser</span><input type="checkbox" id="hudLaserPointer" /></label>
+              </div>
+              <div class="row2">
+                <label class="trow"><span>Hand Energy Orb</span><input type="checkbox" id="hudArOrb" /></label>
+                <label class="trow"><span>Voice Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
+              </div>
+            </div>
+          </div>
+          <div class="hub-panel" data-hubpanel="cfg" style="max-height:360px;overflow-y:auto;padding-right:2px;">
+            <div class="feat-card">
+              <div class="feat-head">
+                <span class="feat-title">AI Copilot &amp; API Keys</span>
+                <span class="sub-title">Auto-Fallback Ready</span>
+              </div>
+              <label class="trow"><span>🤖 Auto Live AI (Questions + Coach)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
+              <div class="row2">
+                <div class="field">
+                  <span class="lbl">Primary AI Engine</span>
+                  <select id="hudAiProvider">
+                    <option value="gemini">Google Gemini</option>
+                    <option value="openai_api">ChatGPT / OpenAI</option>
+                    <option value="grok">xAI Grok</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <span class="lbl">Answer Language</span>
+                  <select id="hudAnswerLang">
+                    <option value="auto">Same Language</option>
+                    <option value="English">English</option>
+                    <option value="Bengali (বাংলা)">Bengali (বাংলা)</option>
+                    <option value="Arabic (العربية)">Arabic (العربية)</option>
+                    <option value="Hindi (हिन्दी)">Hindi (हिन्दी)</option>
+                    <option value="Urdu (اردو)">Urdu (اردو)</option>
+                    <option value="Spanish">Spanish</option>
+                    <option value="French">French</option>
+                    <option value="German">German</option>
+                    <option value="Japanese">Japanese</option>
+                    <option value="Chinese">Chinese</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <span class="lbl">Voice Listen Language</span>
+                <select id="hudListenLang">
+                  <option value="auto">Auto (Browser + Captions)</option>
+                  <option value="en-US">English (en-US)</option>
+                  <option value="bn-BD">Bengali (bn-BD)</option>
+                  <option value="ar-SA">Arabic (ar-SA)</option>
+                  <option value="hi-IN">Hindi (hi-IN)</option>
+                  <option value="ur-PK">Urdu (ur-PK)</option>
+                  <option value="es-ES">Spanish (es-ES)</option>
+                  <option value="fr-FR">French (fr-FR)</option>
+                  <option value="de-DE">German (de-DE)</option>
+                  <option value="ja-JP">Japanese (ja-JP)</option>
+                  <option value="zh-CN">Chinese (zh-CN)</option>
+                </select>
+              </div>
+              <div class="key-row" id="hudApiKeyRow">
+                <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
+                <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
+              </div>
+              <div class="key-row" id="hudGeminiKeyRow" style="display:none;">
+                <input type="password" id="hudGeminiKey" placeholder="AIza... / AQ... Gemini Key" />
+                <button type="button" class="key-btn" id="hudTestGeminiBtn">Test</button>
+              </div>
+              <div class="key-row" id="hudGrokKeyRow" style="display:none;">
+                <input type="password" id="hudGrokKey" placeholder="xai-... Grok API Key" />
+                <button type="button" class="key-btn" id="hudTestGrokBtn">Test</button>
+              </div>
+              <input type="text" id="hudCopilotRole" placeholder="Your Role Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border-radius:8px;font-size:11px;" />
+              <div class="lbl" id="hudKeyStatus">API key required (OpenAI, Gemini, or Grok)</div>
+            </div>
+            <div class="feat-card">
+              <div class="feat-head">
+                <span class="feat-title">UI &amp; Controls</span>
+                <span class="sub-title">Theme &amp; Shortcuts</span>
+              </div>
+              <div class="row2">
                 <div class="field">
                   <span class="lbl">UI Appearance</span>
                   <select id="hudThemeSelect">
@@ -555,140 +704,20 @@
                     <option value="glass">Glassy Screen (Frosted)</option>
                   </select>
                 </div>
-              </div>
-
-              <div class="row2">
                 <div class="field">
-                  <span class="lbl"><span>Trigger Sensitivity</span><b id="hudSensVal">6</b></span>
-                  <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
-                </div>
-                <div class="field">
-                  <span class="lbl"><span>Disappear Speed</span><b id="hudDurVal">2.2s</b></span>
-                  <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="lbl"><span>Pose Recording Time (3s–10s)</span><b id="hudPoseDurVal">3s</b></span>
-                <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
-              </div>
-              <div class="field">
-                <span class="lbl">What to Record (Only You)</span>
-                <select id="hudPosePart">
-                  <option value="full">Full Camera</option>
-                  <option value="upper">Face &amp; Upper Body</option>
-                  <option value="person">Person Only (Blur BG)</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <span class="lbl">Dust Blow Direction</span>
-                <div class="dirs" id="hudDirs">
-                  <button type="button" class="dir active" data-dir="right">Right</button>
-                  <button type="button" class="dir" data-dir="left">Left</button>
-                  <button type="button" class="dir" data-dir="up">Up</button>
-                  <button type="button" class="dir" data-dir="swirl">Swirl</button>
-                </div>
-              </div>
-
-              <div class="field">
-                <span class="lbl"><span>Empty Room Capture Time (2s–10s)</span><b id="hudCleanDurVal">3s</b></span>
-                <input type="range" id="hudCleanDur" min="2" max="10" step="1" value="3" />
-              </div>
-
-              <div class="room-box">
-                <button type="button" class="room-btn" id="hudCaptureRoom">📸 Save Empty Room (3s)</button>
-                <div class="lbl" id="hudCaptureStatus">Step out of view to save your real empty room</div>
-              </div>
-            </div>
-
-            <div class="hud-panel" data-hpanel="studio">
-              <div class="field">
-                <span class="lbl">AI Studio FX</span>
-                <select id="hudFxMode">
-                  <option value="none">Normal Camera</option>
-                  <option value="privacyBlur">Privacy Room Blur</option>
-                  <option value="privacyDark">Privacy Dark Studio</option>
-                  <option value="cinema">Cinema Studio Light</option>
-                  <option value="hologram">Hologram Mode</option>
-                  <option value="cyberpunk">Cyberpunk Neon</option>
-                  <option value="echo">Motion Echo Trails</option>
-                </select>
-              </div>
-
-              <div class="field">
-                <span class="lbl">Presenter Badge (Lower-Third)</span>
-                <input type="text" id="hudPresenterName" placeholder="e.g. Alex · Host" maxlength="36" style="width:100%;padding:6px 8px;border:1.5px solid #18181b;border-radius:8px;font-size:12px;" />
-              </div>
-
-              <label class="trow"><span>Smart Auto-Framing</span><input type="checkbox" id="hudAutoFrame" /></label>
-              <label class="trow"><span>Gesture Laser &amp; Spotlight</span><input type="checkbox" id="hudLaserPointer" /></label>
-              <label class="trow"><span>Hand Energy Orb (AR)</span><input type="checkbox" id="hudArOrb" /></label>
-              <label class="trow"><span>Voice-Reactive Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
-            </div>
-
-            <div class="hud-panel" data-hpanel="copilot">
-              <div class="room-box">
-                <label class="trow"><span>🤖 Private AI Answer (Auto)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
-                <div class="row2">
-                  <div class="field">
-                    <span class="lbl">AI Engine</span>
-                    <select id="hudAiProvider">
-                      <option value="openai_api">ChatGPT / OpenAI API Key</option>
-                      <option value="gemini">Google Gemini API Key</option>
-                      <option value="grok">xAI Grok API Key</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <span class="lbl">Answer In</span>
-                    <select id="hudAnswerLang">
-                      <option value="auto">Same Language</option>
-                      <option value="English">English</option>
-                      <option value="Bengali (বাংলা)">Bengali (বাংলা)</option>
-                      <option value="Arabic (العربية)">Arabic (العربية)</option>
-                      <option value="Hindi (हिन्दी)">Hindi (हिन्दी)</option>
-                      <option value="Urdu (اردو)">Urdu (اردو)</option>
-                      <option value="Spanish">Spanish</option>
-                      <option value="French">French</option>
-                      <option value="German">German</option>
-                      <option value="Japanese">Japanese</option>
-                      <option value="Chinese">Chinese</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="field">
-                  <span class="lbl">Voice Listen Language</span>
-                  <select id="hudListenLang">
-                    <option value="auto">Auto (Browser + Captions)</option>
-                    <option value="en-US">English (en-US)</option>
-                    <option value="bn-BD">Bengali (bn-BD)</option>
-                    <option value="ar-SA">Arabic (ar-SA)</option>
-                    <option value="hi-IN">Hindi (hi-IN)</option>
-                    <option value="ur-PK">Urdu (ur-PK)</option>
-                    <option value="es-ES">Spanish (es-ES)</option>
-                    <option value="fr-FR">French (fr-FR)</option>
-                    <option value="de-DE">German (de-DE)</option>
-                    <option value="ja-JP">Japanese (ja-JP)</option>
-                    <option value="zh-CN">Chinese (zh-CN)</option>
+                  <span class="lbl">Shortcut</span>
+                  <select id="hudHotkey">
+                    <option value="Alt+Shift+S">Alt+Shift+S</option>
+                    <option value="Alt+Shift+V">Alt+Shift+V</option>
+                    <option value="Alt+Shift+X">Alt+Shift+X</option>
+                    <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
                   </select>
                 </div>
-                <div class="key-row" id="hudApiKeyRow">
-                  <input type="password" id="hudOpenaiKey" placeholder="sk-... OpenAI API Key" />
-                  <button type="button" class="key-btn" id="hudTestKeyBtn">Test</button>
-                </div>
-                <div class="key-row" id="hudGeminiKeyRow" style="display:none;">
-                  <input type="password" id="hudGeminiKey" placeholder="AIza... Gemini API Key" />
-                  <button type="button" class="key-btn" id="hudTestGeminiBtn">Test</button>
-                </div>
-                <div class="key-row" id="hudGrokKeyRow" style="display:none;">
-                  <input type="password" id="hudGrokKey" placeholder="xai-... Grok API Key" />
-                  <button type="button" class="key-btn" id="hudTestGrokBtn">Test</button>
-                </div>
-                <input type="text" id="hudCopilotRole" placeholder="Context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;padding:5px 7px;border:1.5px solid #0b0b12;border-radius:8px;font-size:11px;" />
-                <div class="lbl" id="hudKeyStatus">API key required (OpenAI, Gemini, or Grok)</div>
               </div>
-              <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
-              <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
+              <div class="row2">
+                <label class="trow"><span>Auto-mute audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
+                <label class="trow"><span>Mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
+              </div>
             </div>
           </div>
         </div>
@@ -720,23 +749,24 @@
     q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
     if (q('hudPipBtn')) q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
-    q('hudGearBtn').addEventListener('click', () => {
-      const opening = !q('drawer').classList.contains('open');
-      if (opening) q('copilotCard').classList.remove('open');
-      q('drawer').classList.toggle('open');
+    function openHubTab(tabName) {
+      q('copilotCard').classList.add('open');
+      shadow.querySelectorAll('.hub-tab').forEach((b) => b.classList.toggle('active', b.dataset.hubtab === tabName));
+      shadow.querySelectorAll('.hub-panel').forEach((p) => p.classList.toggle('active', p.dataset.hubpanel === tabName));
       keepHostInViewport();
-    });
-    shadow.querySelectorAll('.hud-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const t = btn.dataset.htab;
-        shadow.querySelectorAll('.hud-tab').forEach((b) => b.classList.toggle('active', b === btn));
-        shadow.querySelectorAll('.hud-panel').forEach((p) => p.classList.toggle('active', p.dataset.hpanel === t));
-        keepHostInViewport();
-      });
+    }
+    q('hudGearBtn').addEventListener('click', () => {
+      const isOpen = q('copilotCard').classList.contains('open');
+      const isCfg = shadow.querySelector('.hub-tab[data-hubtab="cfg"]')?.classList.contains('active');
+      if (isOpen && isCfg) {
+        q('copilotCard').classList.remove('open');
+      } else {
+        openHubTab('cfg');
+      }
     });
     q('hudMinBtn').addEventListener('click', () => {
       q('wrap').classList.toggle('minimized');
-      if (q('wrap').classList.contains('minimized')) q('drawer').classList.remove('open');
+      if (q('wrap').classList.contains('minimized')) q('copilotCard').classList.remove('open');
     });
 
     q('hudEnabled').addEventListener('change', (e) => savePatch({ enabled: e.target.checked }));
@@ -756,10 +786,13 @@
     q('hudAudioConfirm').addEventListener('change', (e) => savePatch({ audioConfirm: e.target.checked }));
 
     q('hudCopilotBtn').addEventListener('click', () => {
-      const opening = !q('copilotCard').classList.contains('open');
-      if (opening) q('drawer').classList.remove('open');
-      q('copilotCard').classList.toggle('open');
-      keepHostInViewport();
+      const isOpen = q('copilotCard').classList.contains('open');
+      const isAi = shadow.querySelector('.hub-tab[data-hubtab="ai"]')?.classList.contains('active');
+      if (isOpen && isAi) {
+        q('copilotCard').classList.remove('open');
+      } else {
+        openHubTab('ai');
+      }
     });
     q('copilotClose').addEventListener('click', () => {
       q('copilotCard').classList.remove('open');
