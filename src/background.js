@@ -75,8 +75,91 @@ function validateBearerKey(url, rawKey, label, sendResponse) {
 }
 
 // Validate user's OpenAI / Gemini / Grok API key from popup/HUD settings
+let lastAudioTxAt = 0;
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg) return;
+  if (msg.type === 'TRANSCRIBE_AUDIO') {
+    const now = Date.now();
+    if (now - lastAudioTxAt < 4800) {
+      sendResponse({ ok: false, skipped: true });
+      return true;
+    }
+    lastAudioTxAt = now;
+    chrome.storage.local.get(
+      { geminiApiKey: '', openaiApiKey: '', listenLang: 'auto', answerLang: 'auto' },
+      async ({ geminiApiKey, openaiApiKey, listenLang, answerLang }) => {
+        const gKey = (geminiApiKey || '').trim();
+        const oKey = (openaiApiKey || '').trim();
+        const langHint =
+          listenLang && listenLang !== 'auto'
+            ? listenLang
+            : answerLang && answerLang !== 'auto'
+              ? answerLang
+              : 'the exact spoken language (e.g. Bengali/বাংলা, English, Hindi, etc.)';
+
+        if (gKey) {
+          try {
+            const res = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(gKey)}`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [
+                        {
+                          text: `Transcribe this meeting audio verbatim in ${langHint}. Keep the exact spoken script (e.g. Bengali in বাংলা script, English in English). Do NOT translate. If there is no clear human speech or only noise, reply strictly: SILENCE`,
+                        },
+                        { inline_data: { mime_type: msg.mimeType || 'audio/webm', data: msg.base64 } },
+                      ],
+                    },
+                  ],
+                  generationConfig: { temperature: 0.1, maxOutputTokens: 180 },
+                }),
+              }
+            );
+            if (res.ok) {
+              const data = await res.json();
+              const text = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+              if (!text || /^SILENCE\.?$/i.test(text)) {
+                sendResponse({ ok: true, text: '' });
+              } else {
+                sendResponse({ ok: true, text });
+              }
+              return;
+            }
+          } catch (_) {}
+        }
+
+        if (oKey) {
+          try {
+            const bin = Uint8Array.from(atob(msg.base64), (c) => c.charCodeAt(0));
+            const fd = new FormData();
+            fd.append('file', new Blob([bin], { type: msg.mimeType || 'audio/webm' }), 'audio.webm');
+            fd.append('model', 'whisper-1');
+            if (listenLang && listenLang !== 'auto') {
+              fd.append('language', listenLang.split('-')[0]);
+            }
+            const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${oKey}` },
+              body: fd,
+            });
+            if (res.ok) {
+              const data = await res.json();
+              sendResponse({ ok: true, text: (data.text || '').trim() });
+              return;
+            }
+          } catch (_) {}
+        }
+
+        sendResponse({ ok: false });
+      }
+    );
+    return true;
+  }
   if (msg.type === 'VALIDATE_OPENAI_KEY') {
     return validateBearerKey('https://api.openai.com/v1/models', msg.apiKey, 'OpenAI', sendResponse);
   }

@@ -220,4 +220,147 @@
       return stream;
     };
   }
+
+  // Hook WebRTC remote audio & HTMLMediaElement srcObject for caption-independent meeting transcription (Bangla + all languages)
+  try {
+    const tappedTrackIds = new Set();
+    let mixCtx = null;
+    let mixDest = null;
+    let mixAnalyser = null;
+    let mixRecorder = null;
+    let peakRms = 0;
+    let rmsTimer = null;
+
+    function ensureAudioMixer() {
+      if (mixCtx) return true;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      mixCtx = new AC();
+      mixDest = mixCtx.createMediaStreamDestination();
+      mixAnalyser = mixCtx.createAnalyser();
+      mixAnalyser.fftSize = 512;
+      const buf = new Uint8Array(mixAnalyser.fftSize);
+      rmsTimer = setInterval(() => {
+        if (!mixAnalyser) return;
+        mixAnalyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / buf.length);
+        if (rms > peakRms) peakRms = rms;
+      }, 250);
+      return true;
+    }
+
+    function startChunkRecorder() {
+      if (mixRecorder || !mixDest || typeof MediaRecorder === 'undefined') return;
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      if (!mime) return;
+
+      const recordCycle = () => {
+        if (!mixDest || !mixDest.stream || mixDest.stream.getAudioTracks().length === 0) {
+          mixRecorder = null;
+          return;
+        }
+        if (mixCtx && mixCtx.state === 'suspended') {
+          mixCtx.resume().catch(() => {});
+        }
+        peakRms = 0;
+        const chunks = [];
+        try {
+          const rec = new MediaRecorder(mixDest.stream, { mimeType: mime, audioBitsPerSecond: 32000 });
+          mixRecorder = rec;
+          rec.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          };
+          rec.onstop = () => {
+            const hadSpeech = peakRms > 0.012;
+            const copilotOn = Boolean(currentSettings && currentSettings.aiCopilotEnabled);
+            if (hadSpeech && copilotOn && chunks.length > 0) {
+              const blob = new Blob(chunks, { type: mime });
+              if (blob.size > 1200 && blob.size < 600000) {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                  const res = String(reader.result || '');
+                  const b64 = res.includes(',') ? res.split(',')[1] : '';
+                  if (b64) {
+                    window.postMessage(
+                      { source: 'SNAP_VANISH_MAIN', type: 'AUDIO_CHUNK', mimeType: 'audio/webm', base64: b64 },
+                      '*'
+                    );
+                  }
+                };
+                reader.readAsDataURL(blob);
+              }
+            }
+            if (tappedTrackIds.size > 0) {
+              setTimeout(recordCycle, 100);
+            } else {
+              mixRecorder = null;
+            }
+          };
+          rec.start();
+          setTimeout(() => {
+            if (rec.state === 'recording') rec.stop();
+          }, 6000);
+        } catch (_) {
+          mixRecorder = null;
+        }
+      };
+      recordCycle();
+    }
+
+    function tapRemoteAudioTrack(track) {
+      if (!track || track.kind !== 'audio' || track.readyState === 'ended') return;
+      if (tappedTrackIds.has(track.id)) return;
+      if (!ensureAudioMixer()) return;
+      tappedTrackIds.add(track.id);
+      try {
+        const ms = new MediaStream([track]);
+        const src = mixCtx.createMediaStreamSource(ms);
+        src.connect(mixAnalyser);
+        src.connect(mixDest);
+        track.addEventListener('ended', () => {
+          tappedTrackIds.delete(track.id);
+          try { src.disconnect(); } catch (_) {}
+        }, { once: true });
+        startChunkRecorder();
+      } catch (_) {}
+    }
+
+    const OrigRTC = window.RTCPeerConnection;
+    if (typeof OrigRTC === 'function') {
+      window.RTCPeerConnection = function (...args) {
+        const pc = new OrigRTC(...args);
+        pc.addEventListener('track', (ev) => {
+          if (ev && ev.track && ev.track.kind === 'audio') {
+            tapRemoteAudioTrack(ev.track);
+          }
+        });
+        return pc;
+      };
+      window.RTCPeerConnection.prototype = OrigRTC.prototype;
+      Object.setPrototypeOf(window.RTCPeerConnection, OrigRTC);
+    }
+
+    const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');
+    if (desc && desc.set) {
+      const origSet = desc.set;
+      Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {
+        ...desc,
+        set(val) {
+          if (val && typeof val.getAudioTracks === 'function') {
+            val.getAudioTracks().forEach((t) => tapRemoteAudioTrack(t));
+          }
+          return origSet.call(this, val);
+        },
+      });
+    }
+  } catch (_) {}
 })();

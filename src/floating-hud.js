@@ -1721,6 +1721,23 @@
       mountHud();
       syncCopilotListener();
       updateHudVisibility();
+    } else if (event.data.type === 'AUDIO_CHUNK') {
+      if (!currentCfg.aiCopilotEnabled || !hasActiveApiKey() || !isInActiveMeeting()) return;
+      chrome.runtime.sendMessage(
+        {
+          type: 'TRANSCRIBE_AUDIO',
+          mimeType: event.data.mimeType || 'audio/webm',
+          base64: event.data.base64,
+        },
+        (res) => {
+          if (res && res.ok && res.text && copilotListener) {
+            copilotListener._recordLine(res.text, 'Meeting Audio');
+            if (copilotListener._isQuestion(res.text)) {
+              copilotListener._submitQuestion(res.text, 'Meeting Audio');
+            }
+          }
+        }
+      );
     } else if (event.data.type === 'SCREEN_SHARE_STATE') {
       isScreenSharing = Boolean(event.data.active);
       updateHudVisibility();
