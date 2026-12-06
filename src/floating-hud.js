@@ -112,7 +112,7 @@
 
     hostEl = document.createElement('div');
     hostEl.id = `_m_${Math.random().toString(36).slice(2, 9)}`;
-    hostEl.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;flex-direction:column;align-items:center;';
+    hostEl.style.cssText = 'position:fixed;bottom:108px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;flex-direction:column;align-items:center;';
     hostEl.addEventListener('contextmenu', (e) => e.preventDefault());
     shadow = hostEl.attachShadow({ mode: 'closed' });
 
@@ -1036,10 +1036,27 @@
       });
     });
 
+    function getSafeBottomY() {
+      let limit = window.innerHeight - 108;
+      try {
+        const btns = document.querySelectorAll(
+          'button[jsname="hw0c9"], button[aria-label*="microphone" i], button[aria-label*="camera" i], button[aria-label*="Leave" i]'
+        );
+        for (const b of btns) {
+          const r = b.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.top > window.innerHeight - 180) {
+            limit = Math.min(limit, r.top - 14);
+          }
+        }
+      } catch (_) {}
+      return Math.max(80, limit);
+    }
+
     function clampHostPos(nx, ny) {
       const rect = hostEl.getBoundingClientRect();
       const maxX = Math.max(8, window.innerWidth - Math.max(rect.width, 160) - 8);
-      const maxY = Math.max(8, window.innerHeight - Math.max(rect.height, 48) - 8);
+      const safeBottom = getSafeBottomY();
+      const maxY = Math.max(8, safeBottom - Math.max(rect.height, 48));
       return {
         x: Math.max(8, Math.min(maxX, nx)),
         y: Math.max(8, Math.min(maxY, ny)),
@@ -1099,11 +1116,24 @@
       if (!hostEl) return;
       const rect = hostEl.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
+      let safeBottom = window.innerHeight - 108;
+      try {
+        const btns = document.querySelectorAll(
+          'button[jsname="hw0c9"], button[aria-label*="microphone" i], button[aria-label*="camera" i], button[aria-label*="Leave" i]'
+        );
+        for (const b of btns) {
+          const r = b.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && r.top > window.innerHeight - 180) {
+            safeBottom = Math.min(safeBottom, r.top - 14);
+          }
+        }
+      } catch (_) {}
+      safeBottom = Math.max(80, safeBottom);
       const outX = rect.left < 8 || rect.right > window.innerWidth - 8;
-      const outY = rect.top < 8 || rect.bottom > window.innerHeight - 8;
+      const outY = rect.top < 8 || rect.bottom > safeBottom;
       if (!outX && !outY) return;
       const maxX = Math.max(8, window.innerWidth - rect.width - 8);
-      const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+      const maxY = Math.max(8, safeBottom - rect.height);
       const nx = Math.max(8, Math.min(maxX, rect.left));
       const ny = Math.max(8, Math.min(maxY, rect.top));
       hostEl.style.bottom = 'auto';
