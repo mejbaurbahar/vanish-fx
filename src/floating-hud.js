@@ -718,7 +718,7 @@
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotCcBtn').addEventListener('click', () => {
       const ccBtn = document.querySelector(
-        'button[aria-label*="caption" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
+        'button[aria-label*="Captions and translation" i], button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
       );
       if (ccBtn) {
         ccBtn.click();
@@ -1198,7 +1198,7 @@
     const ccChip = shadow.getElementById('copilotCcBtn');
     if (!ccChip) return;
     const ccBtn = document.querySelector(
-      'button[aria-label*="caption" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
+      'button[aria-label*="Captions and translation" i], button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
     );
     if (!ccBtn) {
       ccChip.style.display = 'none';

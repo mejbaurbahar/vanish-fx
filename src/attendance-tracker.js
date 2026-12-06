@@ -93,13 +93,13 @@
           if (!existing.email && email) existing.email = email;
         }
       };
-      // 1. Google Meet tiles & participant list
+      // 1. Google Meet tiles & participant list (2025/2026 classes + legacy)
       document
         .querySelectorAll(
-          '[data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
+          '.ne2Ple-oshW8e-V67aGc, [data-participant-id] span.notranslate, [data-requested-participant-id] span.notranslate, [data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
         )
         .forEach((el) => {
-          const container = el.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], .dkjMxf, .oZRSLe') || el.parentElement;
+          const container = el.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], .dkjMxf, .oZRSLe, .axUSnc') || el.parentElement?.parentElement || el.parentElement;
           add(el.getAttribute('data-self-name') || el.textContent, container);
         });
 
