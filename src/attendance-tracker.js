@@ -43,7 +43,7 @@
 
   function extractAvatarFromContainer(el) {
     let cur = el;
-    for (let i = 0; i < 6 && cur && cur !== document.body; i++) {
+    for (let i = 0; i < 9 && cur && cur !== document.body && cur.getAttribute?.('role') !== 'main'; i++) {
       const img = cur.querySelector && cur.querySelector('img[src*="googleusercontent"], img[src^="http"], img[src^="data:"]');
       if (img && img.src) return img.src;
       cur = cur.parentElement;
