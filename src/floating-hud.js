@@ -1206,12 +1206,22 @@
   let autoCcAttempted = false;
   const copilotHistory = [];
 
+  let lastTxSig = '';
+  let hasAutoScrolledTx = false;
+
   function renderTranscriptPane(lines) {
     if (!shadow) return;
     const txList = shadow.getElementById('txList');
     if (!txList) return;
     const recent = (lines || []).slice(-18);
     if (recent.length === 0) return;
+    const last = recent[recent.length - 1];
+    const sig = `${recent.length}|${last.time}|${last.speaker}|${last.text}|${last.avatar || ''}`;
+    if (sig === lastTxSig) return;
+    lastTxSig = sig;
+    const pane = shadow.getElementById('txPane');
+    const prevTop = pane ? pane.scrollTop : 0;
+    const nearBottom = pane ? pane.scrollHeight - pane.scrollTop - pane.clientHeight < 48 : true;
     txList.innerHTML = '';
     for (const item of recent) {
       const row = document.createElement('div');
@@ -1254,10 +1264,13 @@
       });
       txList.appendChild(row);
     }
-    const pane = shadow.getElementById('txPane');
     if (pane) {
-      const nearBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 48;
-      if (nearBottom || pane.scrollTop === 0) pane.scrollTop = pane.scrollHeight;
+      if (!hasAutoScrolledTx || nearBottom) {
+        pane.scrollTop = pane.scrollHeight;
+        hasAutoScrolledTx = true;
+      } else {
+        pane.scrollTop = prevTop;
+      }
     }
   }
 
