@@ -15,6 +15,27 @@
     return s;
   }
 
+  function extractEmailFromEl(el) {
+    if (!el) return '';
+    const attrs = ['data-email', 'data-hovercard-id', 'aria-label', 'title'];
+    for (const a of attrs) {
+      const v = el.getAttribute && el.getAttribute(a);
+      if (v) {
+        const m = v.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+        if (m) return m[0];
+      }
+    }
+    const txt = el.textContent || '';
+    const m = txt.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    return m ? m[0] : '';
+  }
+
+  function extractAvatarFromContainer(container) {
+    if (!container) return '';
+    const img = container.querySelector('img[src^="http"], img[src^="data:"]');
+    return img && img.src ? img.src : '';
+  }
+
   function canonicalKey(name) {
     return name.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff\u0900-\u097f\u0600-\u06ff]+/gi, ' ').trim();
   }
@@ -55,30 +76,48 @@
       }
     }
 
-    _extractNames() {
+    _extractParticipants() {
       const byKey = new Map();
-      const add = (raw) => {
-        const n = cleanName(raw);
+      const add = (rawName, container) => {
+        const n = cleanName(rawName);
         if (!n) return;
         const k = canonicalKey(n);
-        if (k && !byKey.has(k)) byKey.set(k, n);
+        if (!k) return;
+        const avatar = extractAvatarFromContainer(container);
+        const email = extractEmailFromEl(container);
+        const existing = byKey.get(k);
+        if (!existing) {
+          byKey.set(k, { name: n, avatar, email });
+        } else {
+          if (!existing.avatar && avatar) existing.avatar = avatar;
+          if (!existing.email && email) existing.email = email;
+        }
       };
       // 1. Google Meet tiles & participant list
       document
         .querySelectorAll(
           '[data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
         )
-        .forEach((el) => add(el.getAttribute('data-self-name') || el.textContent));
+        .forEach((el) => {
+          const container = el.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], .dkjMxf, .oZRSLe') || el.parentElement;
+          add(el.getAttribute('data-self-name') || el.textContent, container);
+        });
 
       // 2. Microsoft Teams participant list & tiles
       document
         .querySelectorAll('[data-tid="participant-name"], [data-tid="roster-participant"] span, [data-cid="roster-participant"] span')
-        .forEach((el) => add(el.textContent));
+        .forEach((el) => {
+          const container = el.closest('[data-tid="roster-participant"], [data-cid="roster-participant"], [role="listitem"]') || el.parentElement;
+          add(el.textContent, container);
+        });
 
       // 3. Zoom Web participant list & video tiles
       document
         .querySelectorAll('[class*="participants-item__display-name" i], [class*="video-avatar__name" i]')
-        .forEach((el) => add(el.textContent));
+        .forEach((el) => {
+          const container = el.closest('[role="listitem"], li') || el.parentElement;
+          add(el.textContent, container);
+        });
 
       return Array.from(byKey.entries());
     }
@@ -92,16 +131,18 @@
       if (!inCall && this.records.size === 0) return;
 
       const now = Date.now();
-      const visible = inCall ? this._extractNames() : [];
+      const visible = inCall ? this._extractParticipants() : [];
       const visibleKeys = new Set(visible.map(([k]) => k));
       let changed = false;
 
-      for (const [key, name] of visible) {
+      for (const [key, info] of visible) {
         this.missCounts.set(key, 0);
         const existing = this.records.get(key);
         if (!existing) {
           this.records.set(key, {
-            name,
+            name: info.name,
+            avatar: info.avatar || '',
+            email: info.email || '',
             present: true,
             firstJoinedAt: now,
             lastJoinedAt: now,
@@ -111,11 +152,15 @@
             accumulatedMs: 0,
           });
           changed = true;
-        } else if (!existing.present) {
-          existing.present = true;
-          existing.lastJoinedAt = now;
-          existing.rejoinCount += 1;
-          changed = true;
+        } else {
+          if (!existing.avatar && info.avatar) { existing.avatar = info.avatar; changed = true; }
+          if (!existing.email && info.email) { existing.email = info.email; changed = true; }
+          if (!existing.present) {
+            existing.present = true;
+            existing.lastJoinedAt = now;
+            existing.rejoinCount += 1;
+            changed = true;
+          }
         }
       }
 
@@ -144,6 +189,8 @@
         const liveMs = r.present ? r.accumulatedMs + Math.max(0, now - r.lastJoinedAt) : r.accumulatedMs;
         return {
           name: r.name,
+          avatar: r.avatar || '',
+          email: r.email || '',
           present: r.present,
           joinedStr: formatTime(r.firstJoinedAt),
           leftStr: r.present ? 'In Call' : formatTime(r.lastLeftAt),
@@ -163,10 +210,11 @@
 
     exportCsv() {
       const { list } = this.getSummary();
-      const rows = [['Participant', 'Status', 'First Joined', 'Last Left', 'Rejoins', 'Leaves', 'Total Duration']];
+      const rows = [['Participant', 'Email', 'Status', 'First Joined', 'Last Left', 'Rejoins', 'Leaves', 'Total Duration']];
       for (const r of list) {
         rows.push([
           `"${r.name.replace(/"/g, '""')}"`,
+          `"${(r.email || '').replace(/"/g, '""')}"`,
           r.present ? 'Present' : 'Left',
           r.joinedStr,
           r.leftStr,

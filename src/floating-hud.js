@@ -1107,7 +1107,32 @@
       const tr = document.createElement('tr');
       const tdName = document.createElement('td');
       tdName.style.fontWeight = '700';
-      tdName.textContent = r.name;
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:flex;align-items:center;gap:6px;';
+      if (r.avatar) {
+        const img = document.createElement('img');
+        img.src = r.avatar;
+        img.alt = '';
+        img.style.cssText = 'width:20px;height:20px;border-radius:999px;object-fit:cover;flex-shrink:0;';
+        wrap.appendChild(img);
+      } else {
+        const av = document.createElement('span');
+        av.style.cssText = 'width:20px;height:20px;border-radius:999px;background:#334155;color:#e2e8f0;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;';
+        av.textContent = (r.name || '?').slice(0, 2).toUpperCase();
+        wrap.appendChild(av);
+      }
+      const infoDiv = document.createElement('div');
+      const nm = document.createElement('div');
+      nm.textContent = r.name;
+      infoDiv.appendChild(nm);
+      if (r.email) {
+        const em = document.createElement('div');
+        em.style.cssText = 'font-size:9px;color:#94a3b8;font-weight:600;';
+        em.textContent = r.email;
+        infoDiv.appendChild(em);
+      }
+      wrap.appendChild(infoDiv);
+      tdName.appendChild(wrap);
       const tdSt = document.createElement('td');
       const sp = document.createElement('span');
       sp.className = `att-badge ${r.present ? 'in' : 'out'}`;
