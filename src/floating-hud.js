@@ -429,8 +429,15 @@
               <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to answer/say right now">💡 Answer</button>
               <button type="button" class="copilot-chip" id="copilotAskNextBtn" title="Suggest smart questions to ask & talking points based on the meeting">❓ Ask Next</button>
               <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
-              <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
+              <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen</button>
               <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
+              <select id="hubListenLang" class="copilot-chip" title="Spoken language for mic capture" style="padding:2px 5px;background:#1e293b;color:#fbbf24;border:1px solid #334155;border-radius:6px;font-size:10px;font-weight:800;width:auto;">
+                <option value="auto">🎙️ Auto</option>
+                <option value="en-US">🎙️ English</option>
+                <option value="bn-BD">🎙️ বাংলা</option>
+                <option value="hi-IN">🎙️ हिन्दी</option>
+                <option value="ar-SA">🎙️ العربية</option>
+              </select>
               <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
             </div>
             <div class="copilot-split">
@@ -693,11 +700,11 @@
             <span class="dot" id="hudDot"></span>
             <span id="hudStatus">VANISH</span>
           </div>
-          <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>SNAP</span></button>
-          <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>POSE</span></button>
-          <button type="button" class="btn-icon" id="hudPipBtn" title="Pop-out Mini Controller (Private during tab/window share)">⧉</button>
-          <button type="button" class="btn-icon" id="hudCopilotBtn" title="Toggle Private AI Copilot">🤖</button>
-          <button type="button" class="btn-icon" id="hudGearBtn" title="Setup & Settings">⚙</button>
+          <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>Snap</span></button>
+          <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>Pose</span></button>
+          <button type="button" class="btn" id="hudCopilotBtn" title="Open AI Meeting Hub" style="background:#0ea5e9;color:#fff;">🤖 <span>AI</span></button>
+          <button type="button" class="btn-icon" id="hudPipBtn" title="Pop-out Mini Controller (Private during share)" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⧉ <span>Mini</span></button>
+          <button type="button" class="btn-icon" id="hudGearBtn" title="Setup &amp; Settings" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⚙ <span>Setup</span></button>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
       </div>
@@ -851,8 +858,16 @@
     q('hudAnswerLang').addEventListener('change', (e) => savePatch({ answerLang: e.target.value }));
     q('hudListenLang').addEventListener('change', (e) => {
       savePatch({ listenLang: e.target.value });
+      if (q('hubListenLang')) q('hubListenLang').value = e.target.value;
       syncCopilotListener();
     });
+    if (q('hubListenLang')) {
+      q('hubListenLang').addEventListener('change', (e) => {
+        savePatch({ listenLang: e.target.value });
+        if (q('hudListenLang')) q('hudListenLang').value = e.target.value;
+        syncCopilotListener();
+      });
+    }
     q('hudOpenaiKey').addEventListener('input', (e) => {
       savePatch({ openaiApiKey: e.target.value.trim() });
       syncCopilotListener();
@@ -1038,6 +1053,7 @@
     q('hudAiProvider').value = prov;
     q('hudAnswerLang').value = currentCfg.answerLang || 'auto';
     q('hudListenLang').value = currentCfg.listenLang || 'auto';
+    if (q('hubListenLang')) q('hubListenLang').value = currentCfg.listenLang || 'auto';
     q('hudApiKeyRow').style.display = prov === 'openai_api' ? 'flex' : 'none';
     q('hudGeminiKeyRow').style.display = prov === 'gemini' ? 'flex' : 'none';
     q('hudGrokKeyRow').style.display = prov === 'grok' ? 'flex' : 'none';
@@ -1319,6 +1335,19 @@
     return Boolean((currentCfg.openaiApiKey || '').trim());
   }
 
+  const ANSWER_TO_SPEECH_LANG = {
+    'Bengali (বাংলা)': 'bn-BD',
+    'Hindi (हिन्दी)': 'hi-IN',
+    'Arabic (العربية)': 'ar-SA',
+    'Urdu (اردو)': 'ur-PK',
+    Spanish: 'es-ES',
+    French: 'fr-FR',
+    German: 'de-DE',
+    Japanese: 'ja-JP',
+    Chinese: 'zh-CN',
+    English: 'en-US',
+  };
+
   function syncCopilotListener() {
     syncAttendanceTracker();
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
@@ -1341,10 +1370,14 @@
       );
     }
     if (copilotListener) {
+      const effectiveListen =
+        currentCfg.listenLang && currentCfg.listenLang !== 'auto'
+          ? currentCfg.listenLang
+          : ANSWER_TO_SPEECH_LANG[currentCfg.answerLang] || 'auto';
       copilotListener.configure({
         enabled: Boolean(currentCfg.aiCopilotEnabled) && isInActiveMeeting(),
         canAsk: hasActiveApiKey(),
-        listenLang: currentCfg.listenLang || 'auto',
+        listenLang: effectiveListen,
       });
     }
   }

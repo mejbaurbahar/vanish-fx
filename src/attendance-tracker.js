@@ -41,10 +41,14 @@
     return m ? m[0] : '';
   }
 
-  function extractAvatarFromContainer(container) {
-    if (!container) return '';
-    const img = container.querySelector('img[src^="http"], img[src^="data:"]');
-    return img && img.src ? img.src : '';
+  function extractAvatarFromContainer(el) {
+    let cur = el;
+    for (let i = 0; i < 6 && cur && cur !== document.body; i++) {
+      const img = cur.querySelector && cur.querySelector('img[src*="googleusercontent"], img[src^="http"], img[src^="data:"]');
+      if (img && img.src) return img.src;
+      cur = cur.parentElement;
+    }
+    return '';
   }
 
   function canonicalKey(name) {
@@ -120,7 +124,7 @@
         .forEach((btn) => {
           const aria = btn.getAttribute('aria-label') || '';
           const name = aria.replace(/^More options for\s+/i, '').trim();
-          const container = btn.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], [jsaction]')?.parentElement || btn.parentElement?.parentElement;
+          const container = btn.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], [jsaction]') || btn.parentElement;
           add(name, container);
         });
       document
