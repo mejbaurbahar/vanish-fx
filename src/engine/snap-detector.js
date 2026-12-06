@@ -21,7 +21,7 @@
       this.lastTriggerAt = 0;
       this.lockedUntil = 0;
       this.cooldownMs = 1800;
-      this.fusionWindowMs = 280;
+      this.fusionWindowMs = 450;
 
       // HandLandmarker pinch-release state machine
       this.pinchState = 'IDLE'; // 'IDLE' | 'PINCHED' | 'RELEASED'
@@ -100,23 +100,23 @@
       const audioLive = this._isAudioLive();
 
       if (this.triggerMode === 'snap') {
-        if (this.requireAudio && !audioLive) {
-          this._updatePrev(procData);
-          return;
-        }
         const audioSnap = audioLive ? this._detectAudioTransient(now, 'snap') : false;
         if (audioSnap) this.lastAudioSnapAt = now;
 
         const handSnap = this._detectHandPinchRelease(hands, now);
         if (handSnap) this.lastVisualSnapAt = now;
 
-        const win = document.hidden ? 420 : this.fusionWindowMs;
+        const win = document.hidden ? 550 : this.fusionWindowMs;
         const visualRecent = now - this.lastVisualSnapAt <= win;
         const audioRecent = now - this.lastAudioSnapAt <= win;
+        const handVisible = Array.isArray(hands) && hands.length > 0;
+        const micSilent = !audioLive || this.lastAudioLevel < 0.004;
 
-        if (this.requireAudio) {
-          if (visualRecent && audioRecent) this._fire(now);
-        } else if (handSnap) {
+        if (this.requireAudio && audioLive) {
+          if ((visualRecent && audioRecent) || (audioSnap && handVisible) || (handSnap && micSilent)) {
+            this._fire(now);
+          }
+        } else if (handSnap || audioSnap) {
           this._fire(now);
         }
         this._updatePrev(procData);
@@ -166,9 +166,9 @@
       }
 
       const d = hands[0].pinchDist;
-      const PINCH_ENTER = 0.34 + (this.sensitivity - 6) * 0.015;
-      const PINCH_EXIT = 0.50;
-      const MIN_RELEASE_SPEED = 1.0; // normalized palm-widths / sec
+      const PINCH_ENTER = 0.42 + (this.sensitivity - 6) * 0.015;
+      const PINCH_EXIT = 0.46;
+      const MIN_RELEASE_SPEED = 0.45; // normalized palm-widths / sec
 
       if (this.pinchState === 'IDLE') {
         if (d <= PINCH_ENTER) {
@@ -332,17 +332,17 @@
         this.noiseFloor = this.noiseFloor * 0.95 + snapScore * 0.05;
       }
 
-      const mult = 3.0 - this.sensitivity * 0.14;
+      const mult = 2.6 - this.sensitivity * 0.12;
       let isMatch = false;
 
       if (mode === 'snap') {
         isMatch =
-          snapScore > Math.max(48, this.noiseFloor * mult) &&
-          rHL > 1.15 &&
-          centroid > 2100 &&
-          zcr > 0.08 &&
-          crest > 3.1 &&
-          peak > 0.03;
+          snapScore > Math.max(36, this.noiseFloor * mult) &&
+          rHL > 0.65 &&
+          centroid > 1350 &&
+          zcr > 0.05 &&
+          crest > 2.4 &&
+          peak > 0.02;
       } else {
         isMatch =
           snapScore > Math.max(40, this.noiseFloor * (mult * 0.85)) &&

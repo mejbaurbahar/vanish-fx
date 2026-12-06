@@ -118,29 +118,22 @@
       const realAudioTracks = this.realStream.getAudioTracks();
       if (realAudioTracks.length === 0) return;
 
+      // Pass through the real hardware audio tracks untouched so meeting mic controls,
+      // device settings, and WebRTC echo/noise processing are never interfered with.
+      realAudioTracks.forEach((t) => this.outputStream.addTrack(t));
+      this.realAudioTrack = realAudioTracks[0];
+
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         this.audioCtx = new AudioCtx();
         if (this.audioCtx.state === 'suspended') {
           this.audioCtx.resume().catch(() => {});
         }
-        const audioOnly = new MediaStream(realAudioTracks);
+        this.detectorAudioTrack = realAudioTracks[0].clone();
+        const audioOnly = new MediaStream([this.detectorAudioTrack]);
         this.audioSource = this.audioCtx.createMediaStreamSource(audioOnly);
-        this.gainNode = this.audioCtx.createGain();
-        this.gainNode.gain.value = 1.0;
-
-        this.audioDest = this.audioCtx.createMediaStreamDestination();
-        this.audioSource.connect(this.gainNode);
-        this.gainNode.connect(this.audioDest);
-
-        this.detector.attachAudio(this.audioCtx, this.audioSource, realAudioTracks[0]);
-
-        const outAudioTrack = this.audioDest.stream.getAudioTracks()[0];
-        this.outAudioTrack = outAudioTrack;
-        this.outputStream.addTrack(outAudioTrack);
-      } catch (err) {
-        realAudioTracks.forEach((t) => this.outputStream.addTrack(t));
-      }
+        this.detector.attachAudio(this.audioCtx, this.audioSource, this.detectorAudioTrack);
+      } catch (_) {}
     }
 
     attachExternalAudioTrack(track) {
@@ -285,12 +278,10 @@
     }
 
     _setMicMuted(muted) {
-      // Only control the extension's own processed audio track; never click or alter meeting site UI buttons
-      if (this.gainNode && this.audioCtx) {
-        this.gainNode.gain.setTargetAtTime(muted ? 0 : 1, this.audioCtx.currentTime, 0.02);
-      }
-      if (this.outAudioTrack && this.outAudioTrack.readyState === 'live') {
-        this.outAudioTrack.enabled = !muted;
+      // Only toggle track.enabled during vanish/return if this pipeline owns a real audio track;
+      // never click or alter meeting site UI buttons.
+      if (this.realAudioTrack && this.realAudioTrack.readyState === 'live') {
+        this.realAudioTrack.enabled = !muted;
       }
     }
 
@@ -495,6 +486,9 @@
         } catch (_) {}
       }
       if (this.presenceLoop) this.presenceLoop.destroy();
+      if (this.detectorAudioTrack) {
+        try { this.detectorAudioTrack.stop(); } catch (_) {}
+      }
       if (this.realStream) {
         this.realStream.getTracks().forEach((t) => {
           try { t.stop(); } catch (_) {}

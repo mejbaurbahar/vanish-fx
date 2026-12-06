@@ -126,12 +126,22 @@
       if (constraints && constraints.audio && stream.getAudioTracks().length > 0) {
         try {
           window.postMessage({ source: 'SNAP_VANISH_MAIN', type: 'AUDIO_CALL_ACTIVE', active: true }, '*');
-          latestMicTrack = stream.getAudioTracks()[0].clone();
+          const origAudioTrack = stream.getAudioTracks()[0];
+          const micClone = origAudioTrack.clone();
+          latestMicTrack = micClone;
+          // Release our clone immediately when the meeting stops its mic track so hardware/device switching is never blocked
+          if (typeof origAudioTrack.stop === 'function') {
+            const origTrackStop = origAudioTrack.stop.bind(origAudioTrack);
+            origAudioTrack.stop = () => {
+              try { micClone.stop(); } catch (_) {}
+              return origTrackStop();
+            };
+          }
           if (typeof window.__vanishTapAudioTrack === 'function') {
-            window.__vanishTapAudioTrack(latestMicTrack, true);
+            window.__vanishTapAudioTrack(micClone, true);
           }
           activePipelines.forEach((p) => {
-            if (!p.destroyed) p.attachExternalAudioTrack(latestMicTrack);
+            if (!p.destroyed) p.attachExternalAudioTrack(micClone);
           });
         } catch (_) {}
       }
