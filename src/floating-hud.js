@@ -932,7 +932,32 @@
   let copilotPort = null;
   let copilotListener = null;
   let lastCopilotQuestion = '';
+  let autoCcAttempted = false;
   const copilotHistory = [];
+
+  function autoEnableCaptions() {
+    if (autoCcAttempted || !currentCfg.aiCopilotEnabled || !isMeetingSite()) return;
+    const inActiveMeeting =
+      latestState.inCall ||
+      hasCallActivity ||
+      Boolean(document.querySelector('button[aria-label*="Leave call" i], button[data-tid="hangup-button"]'));
+    if (!inActiveMeeting) return;
+    const ccBtn = document.querySelector(
+      'button[aria-label*="caption" i][aria-pressed="false"], button[data-tid="toggle-captions-button"][aria-pressed="false"], button[aria-label*="subtitle" i][aria-pressed="false"]'
+    );
+    if (!ccBtn) return;
+    autoCcAttempted = true;
+    ccBtn.click();
+    setTimeout(() => {
+      syncCcChip();
+      if (ccBtn.getAttribute('aria-pressed') === 'false') {
+        const turnOnBtn = [...document.querySelectorAll('button, [role="menuitem"], [role="switch"]')].find((el) =>
+          /turn on captions|live captions/i.test((el.textContent || el.getAttribute('aria-label') || '').trim())
+        );
+        if (turnOnBtn) turnOnBtn.click();
+      }
+    }, 500);
+  }
 
   function syncCcChip() {
     if (!shadow) return;
@@ -961,10 +986,16 @@
   function syncCopilotListener() {
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
       copilotListener = new window.__VanishCopilotListener(
-        (qText) => askCopilot(qText),
+        (qText) => askCopilot(qText, 'ASK'),
         (lines) => {
           const badge = shadow && shadow.getElementById('copilotTranscriptCount');
           if (badge) badge.textContent = `🎙️ ${lines.length}`;
+        },
+        (tx) => {
+          askCopilot(
+            `Based on what others said in this meeting, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx}`,
+            'ASK_COACH'
+          );
         }
       );
     }
@@ -1161,6 +1192,7 @@
     if (isMeetingSite() || hasCallActivity) {
       if (!hostEl || !hostEl.isConnected) mountHud();
       updateHudVisibility();
+      autoEnableCaptions();
       syncCcChip();
     }
   }

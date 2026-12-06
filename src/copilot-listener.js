@@ -10,17 +10,21 @@
     /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
   class MeetingCopilotListener {
-    constructor(onQuestion, onTranscript) {
+    constructor(onQuestion, onTranscript, onCoach) {
       this.onQuestion = onQuestion;
       this.onTranscript = onTranscript;
+      this.onCoach = onCoach;
       this.enabled = false;
       this.canAsk = false;
       this.listenLang = 'auto';
       this.lastSeenText = '';
       this.lastAskedText = '';
       this.lastAskedAt = 0;
+      this.lastCoachAt = 0;
+      this.lastCoachLen = 0;
       this.transcript = [];
       this.settleTimer = null;
+      this.coachTimer = null;
       this.pollTimer = null;
       this.recognition = null;
     }
@@ -40,6 +44,24 @@
       if (typeof this.onTranscript === 'function') {
         this.onTranscript(this.transcript);
       }
+      this._scheduleAutoCoach();
+    }
+
+    _scheduleAutoCoach() {
+      if (!this.enabled || !this.canAsk || typeof this.onCoach !== 'function') return;
+      const totalChars = this.transcript.reduce((sum, e) => sum + e.text.length, 0);
+      if (totalChars - this.lastCoachLen < 110) return;
+      clearTimeout(this.coachTimer);
+      this.coachTimer = setTimeout(() => {
+        if (!this.enabled || !this.canAsk) return;
+        const now = Date.now();
+        if (now - this.lastCoachAt < 18000 || now - this.lastAskedAt < 9000) return;
+        const latestTotal = this.transcript.reduce((sum, e) => sum + e.text.length, 0);
+        if (latestTotal - this.lastCoachLen < 110) return;
+        this.lastCoachAt = now;
+        this.lastCoachLen = latestTotal;
+        this.onCoach(this.getTranscriptText().slice(-2400));
+      }, 3800);
     }
 
     getTranscriptText() {
@@ -80,6 +102,10 @@
       if (this.settleTimer) {
         clearTimeout(this.settleTimer);
         this.settleTimer = null;
+      }
+      if (this.coachTimer) {
+        clearTimeout(this.coachTimer);
+        this.coachTimer = null;
       }
       this._stopSpeechFallback();
     }
