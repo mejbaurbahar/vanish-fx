@@ -314,7 +314,8 @@
             <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
           </div>
           <div class="copilot-actions">
-            <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to say next">💡 Answer</button>
+            <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to answer/say right now">💡 Answer</button>
+            <button type="button" class="copilot-chip" id="copilotAskNextBtn" title="Suggest smart questions to ask & talking points based on the meeting">❓ Ask Next</button>
             <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
             <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
             <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
@@ -604,9 +605,16 @@
     q('copilotSuggestBtn').addEventListener('click', () => {
       const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
       const prompt = tx
-        ? `Based on this live meeting transcript, what should I say right now?\n\n${tx.slice(-1800)}`
+        ? `Based on this live meeting transcript, what is the best answer or response I should give right now?\n\n${tx.slice(-1800)}`
         : (lastCopilotQuestion || 'Give me a concise, confident meeting status update I can say right now.');
       askCopilot(prompt, 'ASK');
+    });
+    q('copilotAskNextBtn').addEventListener('click', () => {
+      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
+      const prompt = tx
+        ? `Based on what others said in this meeting, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx.slice(-2400)}`
+        : (lastCopilotQuestion || 'Suggest 3 sharp questions I can ask in this meeting and strong talking points to share.');
+      askCopilot(prompt, 'ASK_COACH');
     });
     q('copilotNotesBtn').addEventListener('click', () => {
       const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
@@ -984,7 +992,9 @@
         ? '📸 Screen AI Analysis'
         : msgType === 'ASK_NOTES'
           ? '📝 Bot-Free Meeting Notes'
-          : `Q: ${question}`;
+          : msgType === 'ASK_COACH'
+            ? '❓ Suggested Questions & Answer'
+            : `Q: ${question}`;
 
     if (!hasActiveApiKey()) {
       aEl.textContent = '⚠️ API key required. Add your OpenAI (ChatGPT), Gemini, or Grok API key in ⚙ Settings.';

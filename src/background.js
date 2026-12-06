@@ -115,8 +115,8 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 
   port.onMessage.addListener(async (msg) => {
-    if (!msg || (msg.type !== 'ASK' && msg.type !== 'ASK_SCREEN' && msg.type !== 'ASK_NOTES')) return;
-    if ((msg.type === 'ASK' || msg.type === 'ASK_NOTES') && !msg.question) return;
+    if (!msg || (msg.type !== 'ASK' && msg.type !== 'ASK_SCREEN' && msg.type !== 'ASK_NOTES' && msg.type !== 'ASK_COACH')) return;
+    if ((msg.type === 'ASK' || msg.type === 'ASK_NOTES' || msg.type === 'ASK_COACH') && !msg.question) return;
     if (activeController) {
       try { activeController.abort(); } catch (_) {}
     }
@@ -155,6 +155,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
     const isScreen = msg.type === 'ASK_SCREEN';
     const isNotes = msg.type === 'ASK_NOTES';
+    const isCoach = msg.type === 'ASK_COACH';
     let screenBase64 = '';
     if (isScreen) {
       const senderTabId = port.sender && port.sender.tab ? port.sender.tab.id : null;
@@ -180,12 +181,14 @@ chrome.runtime.onConnect.addListener((port) => {
       ? `Private Screen AI assistant. Analyze the visible screen/problem/question and give a crisp, accurate solution or talking points in 3-4 short bullets. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
       : isNotes
         ? `Bot-free meeting note taker. From the meeting transcript, write crisp notes with 3 short sections: Summary, Action Items, and Follow-Up Email Draft. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
-        : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2-4 crisp bullet points (concise, natural, zero intro/filler, never cut off mid-thought). Use meeting context if provided. ' +
-          langRule +
-          (copilotRole ? ` Role: ${copilotRole}` : '');
+        : isCoach
+          ? `Private live meeting coach. Based on what others said in the meeting, provide two crisp sections:\n1) Questions to Ask Them (2-3 sharp, relevant follow-up questions to ask right now)\n2) Suggested Answer / Talking Points (2-3 ready-to-speak bullets you can say).\nZero filler. ${langRule}${copilotRole ? ` Role: ${copilotRole}` : ''}`
+          : 'Private live meeting copilot. Give a direct, accurate, ready-to-speak answer in 2-4 crisp bullet points (concise, natural, zero intro/filler, never cut off mid-thought). Use meeting context if provided. ' +
+            langRule +
+            (copilotRole ? ` Role: ${copilotRole}` : '');
 
     const transcriptCtx =
-      !isNotes && msg.transcript && !String(msg.question || '').includes(msg.transcript.slice(0, 80))
+      !isNotes && !isCoach && msg.transcript && !String(msg.question || '').includes(msg.transcript.slice(0, 80))
         ? `Recent meeting transcript:\n${String(msg.transcript).slice(-1600)}\n\n`
         : '';
     const userPrompt = isScreen
@@ -216,7 +219,7 @@ chrome.runtime.onConnect.addListener((port) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents,
-              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 520 : isScreen ? 360 : 260 },
+              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 520 : isScreen ? 360 : isCoach ? 340 : 260 },
             }),
           }
         );
@@ -270,7 +273,7 @@ chrome.runtime.onConnect.addListener((port) => {
           model,
           stream: true,
           temperature: 0.2,
-          max_tokens: isNotes ? 520 : isScreen ? 360 : 260,
+          max_tokens: isNotes ? 520 : isScreen ? 360 : isCoach ? 340 : 260,
           messages: [
             { role: 'system', content: sysPrompt },
             ...historyTurns.flatMap((h) =>
