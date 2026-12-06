@@ -7,11 +7,25 @@
     'meet.google.com',
     'teams.microsoft.com',
     'teams.live.com',
+    'teams.cloud.microsoft',
     'zoom.us',
     'discord.com',
     'jit.si',
     'whereby.com',
     'app.slack.com',
+    'webex.com',
+    'chime.aws',
+    'gather.town',
+    'riverside.fm',
+    'streamyard.com',
+    'daily.co',
+    '8x8.vc',
+    'talky.io',
+    'around.co',
+    'livekit.io',
+    'ringcentral.com',
+    'goto.com',
+    'bluejeans.com',
   ];
 
   const DEFAULT_SETTINGS = {
@@ -47,6 +61,7 @@
   let shadow = null;
   let pipWin = null;
   let isMounted = false;
+  let hasCallActivity = false;
   let isScreenSharing = false;
   let isStealthHidden = false;
   let isTempCaptureHidden = false;
@@ -83,7 +98,8 @@
   }
 
   function mountHud() {
-    if (isMounted) return;
+    if (isMounted && hostEl && hostEl.isConnected) return;
+    isMounted = false;
     const parent = document.body || document.documentElement;
     if (!parent) return;
     isMounted = true;
@@ -918,7 +934,7 @@
     }
     if (copilotListener) {
       copilotListener.configure({
-        enabled: Boolean(currentCfg.aiCopilotEnabled) && isMeetingSite(),
+        enabled: Boolean(currentCfg.aiCopilotEnabled) && (isMeetingSite() || hasCallActivity),
         canAsk: hasActiveApiKey(),
         listenLang: currentCfg.listenLang || 'auto',
       });
@@ -1075,8 +1091,14 @@
     if (event.source !== window || !event.data || event.data.source !== 'SNAP_VANISH_MAIN') return;
     if (event.data.type === 'STATE_UPDATE') {
       latestState = event.data;
-      if (latestState.inCall && !isMounted) mountHud();
+      if (latestState.inCall) hasCallActivity = true;
+      if (latestState.inCall) mountHud();
       renderState();
+      updateHudVisibility();
+    } else if (event.data.type === 'AUDIO_CALL_ACTIVE') {
+      hasCallActivity = true;
+      mountHud();
+      syncCopilotListener();
       updateHudVisibility();
     } else if (event.data.type === 'SCREEN_SHARE_STATE') {
       isScreenSharing = Boolean(event.data.active);
@@ -1084,9 +1106,14 @@
     }
   });
 
-  if (isMeetingSite()) {
-    setInterval(updateHudVisibility, 1500);
+  function ensureHud() {
+    if (isMeetingSite() || hasCallActivity) {
+      if (!hostEl || !hostEl.isConnected) mountHud();
+      updateHudVisibility();
+    }
   }
+
+  setInterval(ensureHud, 1500);
 
   if (isMeetingSite()) {
     if (document.readyState === 'loading') {

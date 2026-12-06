@@ -125,6 +125,7 @@
       // Capture a read-only clone of any mic track for snap audio detection
       if (constraints && constraints.audio && stream.getAudioTracks().length > 0) {
         try {
+          window.postMessage({ source: 'SNAP_VANISH_MAIN', type: 'AUDIO_CALL_ACTIVE', active: true }, '*');
           latestMicTrack = stream.getAudioTracks()[0].clone();
           activePipelines.forEach((p) => {
             if (!p.destroyed) p.attachExternalAudioTrack(latestMicTrack);
