@@ -233,6 +233,7 @@
     }
 
     startCleanRoomCapture() {
+      if (this.cleanCaptureActive) return;
       this.cleanFrames = [];
       this.cleanCaptureActive = true;
       this.hasCleanPlate = false;
