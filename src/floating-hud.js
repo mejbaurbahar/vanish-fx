@@ -55,7 +55,7 @@
     geminiApiKey: '',
     grokApiKey: '',
     copilotRole: '',
-    hudTheme: 'glass',
+    hudTheme: 'solid',
     autoSendChat: false,
   };
 
@@ -1191,8 +1191,8 @@
     if (!shadow) return;
     const q = (id) => shadow.getElementById(id);
     q('hudEnabled').checked = Boolean(currentCfg.enabled);
-    if (q('hudThemeSelect')) q('hudThemeSelect').value = currentCfg.hudTheme === 'solid' ? 'solid' : 'glass';
-    if (q('wrap')) q('wrap').classList.toggle('glass-ui', currentCfg.hudTheme !== 'solid');
+    if (q('hudThemeSelect')) q('hudThemeSelect').value = currentCfg.hudTheme === 'glass' ? 'glass' : 'solid';
+    if (q('wrap')) q('wrap').classList.toggle('glass-ui', currentCfg.hudTheme === 'glass');
     q('hudAction').value = currentCfg.vanishAction || 'vanish';
     q('hudHotkey').value = currentCfg.hotkey || 'Alt+Shift+S';
     q('hudSens').value = currentCfg.sensitivity;

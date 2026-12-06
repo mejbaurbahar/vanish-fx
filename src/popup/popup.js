@@ -11,7 +11,7 @@ const DEFAULT_SETTINGS = {
   triggerMode: 'snap',
   vanishAction: 'vanish',
   hotkey: 'Alt+Shift+S',
-  hudTheme: 'glass',
+  hudTheme: 'solid',
   autoSendChat: false,
   fxMode: 'none',
   arOrb: false,
@@ -242,7 +242,7 @@ chrome.storage.local.get(DEFAULT_SETTINGS, (cfg) => {
   els.triggerMode.value = cfg.triggerMode || 'snap';
   els.vanishAction.value = cfg.vanishAction || 'vanish';
   els.hotkeySelect.value = cfg.hotkey || 'Alt+Shift+S';
-  els.hudThemeSelect.value = cfg.hudTheme || 'glass';
+  els.hudThemeSelect.value = cfg.hudTheme || 'solid';
   els.hotkeyBadge.textContent = cfg.hotkey || 'Alt+Shift+S';
   cfg.sensitivity = clampNum(cfg.sensitivity, 1, 10, 6);
   cfg.dustDuration = clampNum(cfg.dustDuration, 1, 4, 2.2);

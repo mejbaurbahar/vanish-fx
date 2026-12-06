@@ -21,7 +21,7 @@
     aiCopilotEnabled: false,
     listenLang: 'auto',
     answerLang: 'auto',
-    hudTheme: 'glass',
+    hudTheme: 'solid',
   };
 
   let latestState = {
