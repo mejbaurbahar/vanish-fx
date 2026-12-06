@@ -717,9 +717,9 @@
     });
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotCcBtn').addEventListener('click', () => {
-      const ccBtn = document.querySelector(
-        'button[aria-label*="Captions and translation" i], button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
-      );
+      const ccBtn =
+        document.querySelector('button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"]') ||
+        document.querySelector('button[aria-label*="Captions and translation" i], button[aria-label*="subtitle" i]');
       if (ccBtn) {
         ccBtn.click();
         setTimeout(syncCcChip, 350);
@@ -1173,39 +1173,46 @@
     );
   }
 
+  function getCaptionToggleButton() {
+    return (
+      document.querySelector(
+        'button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"]'
+      ) ||
+      document.querySelector(
+        'button[aria-label*="Captions and translation" i], button[aria-label*="subtitle" i]'
+      )
+    );
+  }
+
   function autoEnableCaptions() {
     if (autoCcAttempted || !currentCfg.aiCopilotEnabled || !isMeetingSite()) return;
     if (!isInActiveMeeting()) return;
-    const ccBtn = document.querySelector(
-      'button[aria-label*="caption" i][aria-pressed="false"], button[data-tid="toggle-captions-button"][aria-pressed="false"], button[aria-label*="subtitle" i][aria-pressed="false"]'
-    );
+    const ccBtn = getCaptionToggleButton();
     if (!ccBtn) return;
+    const label = ccBtn.getAttribute('aria-label') || '';
+    const isAlreadyOn =
+      ccBtn.getAttribute('aria-pressed') === 'true' || /turn off captions/i.test(label);
+    if (isAlreadyOn) {
+      autoCcAttempted = true;
+      return;
+    }
     autoCcAttempted = true;
     ccBtn.click();
-    setTimeout(() => {
-      syncCcChip();
-      if (ccBtn.getAttribute('aria-pressed') === 'false') {
-        const turnOnBtn = [...document.querySelectorAll('button, [role="menuitem"], [role="switch"]')].find((el) =>
-          /turn on captions|live captions/i.test((el.textContent || el.getAttribute('aria-label') || '').trim())
-        );
-        if (turnOnBtn) turnOnBtn.click();
-      }
-    }, 500);
+    setTimeout(syncCcChip, 450);
   }
 
   function syncCcChip() {
     if (!shadow) return;
     const ccChip = shadow.getElementById('copilotCcBtn');
     if (!ccChip) return;
-    const ccBtn = document.querySelector(
-      'button[aria-label*="Captions and translation" i], button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"], button[aria-label*="subtitle" i]'
-    );
+    const ccBtn = getCaptionToggleButton();
     if (!ccBtn) {
       ccChip.style.display = 'none';
       return;
     }
     ccChip.style.display = '';
-    const isOn = ccBtn.getAttribute('aria-pressed') === 'true';
+    const label = ccBtn.getAttribute('aria-label') || '';
+    const isOn = ccBtn.getAttribute('aria-pressed') === 'true' || /turn off captions/i.test(label);
     ccChip.textContent = isOn ? '💬 CC On' : '💬 Enable CC';
     ccChip.style.color = isOn ? '#4ade80' : '#fbbf24';
   }

@@ -93,10 +93,18 @@
           if (!existing.email && email) existing.email = email;
         }
       };
-      // 1. Google Meet tiles & participant list (2025/2026 classes + legacy)
+      // 1. Google Meet tiles & participant list (2025/2026 classes + tile action buttons + legacy)
+      document
+        .querySelectorAll('button[aria-label^="More options for " i]')
+        .forEach((btn) => {
+          const aria = btn.getAttribute('aria-label') || '';
+          const name = aria.replace(/^More options for\s+/i, '').trim();
+          const container = btn.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], [jsaction]')?.parentElement || btn.parentElement?.parentElement;
+          add(name, container);
+        });
       document
         .querySelectorAll(
-          '.ne2Ple-oshW8e-V67aGc, [data-participant-id] span.notranslate, [data-requested-participant-id] span.notranslate, [data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
+          '[data-participant-id] span.notranslate, [data-requested-participant-id] span.notranslate, [data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
         )
         .forEach((el) => {
           const container = el.closest('[data-participant-id], [data-requested-participant-id], [role="listitem"], .dkjMxf, .oZRSLe, .axUSnc') || el.parentElement?.parentElement || el.parentElement;
