@@ -1093,13 +1093,21 @@
     }
   }
 
-  function autoEnableCaptions() {
-    if (autoCcAttempted || !currentCfg.aiCopilotEnabled || !isMeetingSite()) return;
-    const inActiveMeeting =
+  function isInActiveMeeting() {
+    return (
       latestState.inCall ||
       hasCallActivity ||
-      Boolean(document.querySelector('button[aria-label*="Leave call" i], button[data-tid="hangup-button"]'));
-    if (!inActiveMeeting) return;
+      Boolean(
+        document.querySelector(
+          'button[aria-label*="Leave call" i], button[data-tid="hangup-button"], button[aria-label*="Leave meeting" i]'
+        )
+      )
+    );
+  }
+
+  function autoEnableCaptions() {
+    if (autoCcAttempted || !currentCfg.aiCopilotEnabled || !isMeetingSite()) return;
+    if (!isInActiveMeeting()) return;
     const ccBtn = document.querySelector(
       'button[aria-label*="caption" i][aria-pressed="false"], button[data-tid="toggle-captions-button"][aria-pressed="false"], button[aria-label*="subtitle" i][aria-pressed="false"]'
     );
@@ -1162,7 +1170,7 @@
     }
     if (copilotListener) {
       copilotListener.configure({
-        enabled: Boolean(currentCfg.aiCopilotEnabled) && (isMeetingSite() || hasCallActivity),
+        enabled: Boolean(currentCfg.aiCopilotEnabled) && isInActiveMeeting(),
         canAsk: hasActiveApiKey(),
         listenLang: currentCfg.listenLang || 'auto',
       });
@@ -1354,6 +1362,7 @@
     if (isMeetingSite() || hasCallActivity) {
       if (!hostEl || !hostEl.isConnected) mountHud();
       syncAttendanceTracker();
+      syncCopilotListener();
       updateHudVisibility();
       autoEnableCaptions();
       syncCcChip();

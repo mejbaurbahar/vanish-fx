@@ -214,8 +214,9 @@ chrome.runtime.onConnect.addListener((port) => {
       if (msg.auto && providerCooldownUntil[provider] > now) {
         return { retryable: true, error: `${provider} cooling down from rate limit` };
       }
-      if (msg.auto && now - lastAutoCallAt[provider] < 4000) {
-        await new Promise((r) => setTimeout(r, 4000 - (now - lastAutoCallAt[provider])));
+      const minGap = provider === 'openai_api' ? 21000 : 4500;
+      if (msg.auto && now - lastAutoCallAt[provider] < minGap) {
+        await new Promise((r) => setTimeout(r, minGap - (now - lastAutoCallAt[provider])));
       }
       if (msg.auto) lastAutoCallAt[provider] = Date.now();
 
@@ -319,15 +320,15 @@ chrome.runtime.onConnect.addListener((port) => {
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         const rawMsg = (errBody.error && errBody.error.message) || `${providerLabel} HTTP ${res.status}`;
-        if (res.status === 429 || res.status === 503) {
-          providerCooldownUntil[provider] = Date.now() + 15000;
-          return {
-            retryable: true,
-            status: res.status,
-            delayMs: getRetryDelayMs(res),
-            error: `${providerLabel} free-tier rate limit (${res.status}).`,
-          };
-        }
+          if (res.status === 429 || res.status === 503) {
+            providerCooldownUntil[provider] = Date.now() + 22000;
+            return {
+              retryable: true,
+              status: res.status,
+              delayMs: getRetryDelayMs(res),
+              error: `${providerLabel} rate limit reached.`,
+            };
+          }
         const friendly = res.status === 401 ? `Invalid ${providerLabel} API key. Check your key in Settings.` : rawMsg;
         return { retryable: false, error: friendly };
       }
@@ -375,7 +376,7 @@ chrome.runtime.onConnect.addListener((port) => {
       }
       port.postMessage({
         type: 'ERROR',
-        error: `${lastError} (Tip: Add a backup free Gemini/OpenAI/Grok key in Settings for automatic fallback.)`,
+        error: `${lastError} Try again in a few seconds or add a backup key in ⚙ Settings.`,
       });
     } catch (err) {
       if (err && err.name === 'AbortError') return;

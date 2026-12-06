@@ -56,7 +56,7 @@
       this.coachTimer = setTimeout(() => {
         if (!this.enabled || !this.canAsk) return;
         const now = Date.now();
-        if (now - this.lastCoachAt < 18000 || now - this.lastAskedAt < 9000) return;
+        if (now - this.lastCoachAt < 25000 || now - this.lastAskedAt < 10000) return;
         const latestTotal = this.transcript.reduce((sum, e) => sum + e.text.length, 0);
         if (latestTotal - this.lastCoachLen < 110) return;
         this.lastCoachAt = now;
