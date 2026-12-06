@@ -86,16 +86,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     }
     lastAudioTxAt = now;
     chrome.storage.local.get(
-      { geminiApiKey: '', openaiApiKey: '', listenLang: 'auto', answerLang: 'auto' },
-      async ({ geminiApiKey, openaiApiKey, listenLang, answerLang }) => {
+      { geminiApiKey: '', openaiApiKey: '', listenLang: 'auto' },
+      async ({ geminiApiKey, openaiApiKey, listenLang }) => {
         const gKey = (geminiApiKey || '').trim();
         const oKey = (openaiApiKey || '').trim();
-        const langHint =
+        const explicitHint =
           listenLang && listenLang !== 'auto'
-            ? listenLang
-            : answerLang && answerLang !== 'auto'
-              ? answerLang
-              : 'the exact spoken language (e.g. Bengali/বাংলা, English, Hindi, etc.)';
+            ? `Primary expected language: ${listenLang}, but always preserve the exact language actually spoken.`
+            : 'Auto-detect the exact spoken language.';
 
         if (gKey) {
           try {
@@ -110,7 +108,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                       role: 'user',
                       parts: [
                         {
-                          text: `Transcribe this meeting audio verbatim in ${langHint}. Keep the exact spoken script (e.g. Bengali in বাংলা script, English in English). Do NOT translate. If there is no clear human speech or only noise, reply strictly: SILENCE`,
+                          text: `Transcribe this meeting audio verbatim in the EXACT language spoken. ${explicitHint} If the speaker talks in Bangla/Bengali, output Bengali script (বাংলা). If the speaker talks in English, output English. If mixed, keep each word/phrase in its original spoken language. NEVER translate into another language. If there is no clear human speech, reply strictly: SILENCE`,
                         },
                         { inline_data: { mime_type: msg.mimeType || 'audio/webm', data: msg.base64 } },
                       ],
