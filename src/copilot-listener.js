@@ -209,6 +209,14 @@
       return null;
     }
 
+    getActiveSpeaker() {
+      const cap = this._extractLatestCaption();
+      if (cap && cap.speaker && cap.speaker !== 'Speaker') {
+        return { speaker: cap.speaker, avatar: cap.avatar || '' };
+      }
+      return { speaker: 'Meeting Audio', avatar: '' };
+    }
+
     _flushPendingCaption() {
       if (!this.pendingCap || !this.pendingCap.text) return;
       const { text, speaker, avatar } = this.pendingCap;
@@ -220,6 +228,7 @@
 
     _scanCaptions() {
       if (!this.enabled || !this.canAsk) return;
+      if (this.listenLang && this.listenLang.startsWith('bn')) return; // Use WebRTC Bangla audio transcription instead of garbled English Meet captions
       const cap = this._extractLatestCaption();
       if (!cap || !cap.text || cap.text === this.lastSeenText) return;
       this.lastSeenText = cap.text;

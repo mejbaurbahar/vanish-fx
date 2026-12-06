@@ -94,6 +94,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           listenLang && listenLang !== 'auto'
             ? `Primary expected language: ${listenLang}, but always preserve the exact language actually spoken.`
             : 'Auto-detect the exact spoken language.';
+        const ctxHint = msg.prevContext ? ` Recent conversation context (for spelling/names only): "${String(msg.prevContext).slice(-220)}".` : '';
 
         if (gKey) {
           try {
@@ -108,7 +109,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                       role: 'user',
                       parts: [
                         {
-                          text: `Transcribe this meeting audio verbatim in the EXACT language spoken. ${explicitHint} If the speaker talks in Bangla/Bengali, output Bengali script (বাংলা). If the speaker talks in English, output English. If mixed, keep each word/phrase in its original spoken language. NEVER translate into another language. If there is no clear human speech, reply strictly: SILENCE`,
+                          text: `Transcribe this meeting audio verbatim in the EXACT language spoken. ${explicitHint}${ctxHint} If the speaker talks in Bangla/Bengali, output Bengali script (বাংলা). If the speaker talks in English, output English. If mixed, keep each word/phrase in its original spoken language. NEVER translate into another language. If there is no clear human speech, reply strictly: SILENCE`,
                         },
                         { inline_data: { mime_type: msg.mimeType || 'audio/webm', data: msg.base64 } },
                       ],

@@ -1746,17 +1746,24 @@
       updateHudVisibility();
     } else if (event.data.type === 'AUDIO_CHUNK') {
       if (!currentCfg.aiCopilotEnabled || !hasActiveApiKey() || !isInActiveMeeting()) return;
+      const prevCtx = copilotListener && copilotListener.transcript.length
+        ? copilotListener.transcript.slice(-2).map((x) => x.text).join(' ')
+        : '';
       chrome.runtime.sendMessage(
         {
           type: 'TRANSCRIBE_AUDIO',
           mimeType: event.data.mimeType || 'audio/webm',
           base64: event.data.base64,
+          prevContext: prevCtx,
         },
         (res) => {
           if (res && res.ok && res.text && copilotListener) {
-            copilotListener._recordLine(res.text, 'Meeting Audio');
+            const active = typeof copilotListener.getActiveSpeaker === 'function'
+              ? copilotListener.getActiveSpeaker()
+              : { speaker: 'Meeting Audio', avatar: '' };
+            copilotListener._recordLine(res.text, active.speaker, active.avatar);
             if (copilotListener._isQuestion(res.text)) {
-              copilotListener._submitQuestion(res.text, 'Meeting Audio');
+              copilotListener._submitQuestion(res.text, active.speaker);
             }
           }
         }

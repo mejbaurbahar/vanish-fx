@@ -272,7 +272,11 @@
           mixCtx.resume().catch(() => {});
         }
         peakRms = 0;
+        let speechStartedAt = 0;
+        let lastSpeechAt = 0;
+        const cycleStartedAt = Date.now();
         const chunks = [];
+        let vadCheck = null;
         try {
           const rec = new MediaRecorder(mixDest.stream, { mimeType: mime, audioBitsPerSecond: 32000 });
           mixRecorder = rec;
@@ -280,7 +284,8 @@
             if (e.data && e.data.size > 0) chunks.push(e.data);
           };
           rec.onstop = () => {
-            const hadSpeech = peakRms > 0.012;
+            if (vadCheck) clearInterval(vadCheck);
+            const hadSpeech = peakRms > 0.012 && speechStartedAt > 0;
             const copilotOn = Boolean(currentSettings && currentSettings.aiCopilotEnabled);
             if (hadSpeech && copilotOn && chunks.length > 0) {
               const blob = new Blob(chunks, { type: mime });
@@ -300,16 +305,28 @@
               }
             }
             if (tappedTrackIds.size > 0) {
-              setTimeout(recordCycle, 100);
+              setTimeout(recordCycle, 80);
             } else {
               mixRecorder = null;
             }
           };
           rec.start();
-          setTimeout(() => {
-            if (rec.state === 'recording') rec.stop();
-          }, 6000);
+          // VAD-gated dynamic chunking: stop after 750ms of silence following >=1.6s of speech, or max 7.5s
+          vadCheck = setInterval(() => {
+            if (rec.state !== 'recording') return;
+            const now = Date.now();
+            if (peakRms > 0.012) {
+              if (!speechStartedAt) speechStartedAt = now;
+              lastSpeechAt = now;
+            }
+            const elapsed = now - cycleStartedAt;
+            const silenceAfterSpeech = speechStartedAt && now - lastSpeechAt >= 800 && now - speechStartedAt >= 1600;
+            if (silenceAfterSpeech || elapsed >= 7500) {
+              rec.stop();
+            }
+          }, 200);
         } catch (_) {
+          if (vadCheck) clearInterval(vadCheck);
           mixRecorder = null;
         }
       };
