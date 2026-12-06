@@ -111,7 +111,7 @@
 
     hostEl = document.createElement('div');
     hostEl.id = `_m_${Math.random().toString(36).slice(2, 9)}`;
-    hostEl.style.cssText = 'position:fixed;bottom:84px;left:20px;z-index:2147483647;';
+    hostEl.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;flex-direction:column;align-items:center;';
     hostEl.addEventListener('contextmenu', (e) => e.preventDefault());
     shadow = hostEl.attachShadow({ mode: 'closed' });
 
@@ -135,12 +135,15 @@
           font-family: "Public Sans", -apple-system, BlinkMacSystemFont, sans-serif;
           font-size: 12px;
           user-select: none;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
         }
         .pill {
-          display: flex; align-items: center; gap: 6px;
+          display: flex; align-items: center; justify-content: center; gap: 6px;
           background: #ffffff;
           border: 1.5px solid #0b0b12;
-          border-radius: 999px; padding: 5px 8px;
+          border-radius: 999px; padding: 5px 10px;
           box-shadow: 2px 3px 0 #0b0b12;
           animation: popIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
         }
@@ -272,132 +275,147 @@
           max-height: calc(100vh - 82px);
           overflow-y: auto;
           box-sizing: border-box;
-          background: rgba(11, 15, 28, 0.96);
-          color: #f8fafc;
-          border: 2px solid #38bdf8;
-          border-radius: 16px;
+          background: #eef0ff;
+          color: #0b0b12;
+          border: 1.5px solid #0b0b12;
+          border-radius: 18px;
           padding: 12px;
-          box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+          box-shadow: 3px 4px 0 #0b0b12;
           flex-direction: column;
           gap: 8px;
-          backdrop-filter: blur(12px);
         }
         .copilot-card .feat-card,
         .copilot-card .sensors,
-        .copilot-card .room-box {
-          background: #0f172a;
-          border: 1px solid #1e293b;
-          color: #f8fafc;
-          box-shadow: none;
+        .copilot-card .room-box,
+        .copilot-card .tx-pane,
+        .copilot-card .ai-pane,
+        .copilot-card .att-wrap {
+          background: #ffffff;
+          border: 1.5px solid #0b0b12;
+          color: #0b0b12;
+          box-shadow: 1px 2px 0 #0b0b12;
         }
         .copilot-card .feat-title,
         .copilot-card .trow,
         .copilot-card .sensor-item,
-        .copilot-card .lbl { color: #e2e8f0; }
-        .copilot-card .sub-title { color: #94a3b8; }
+        .copilot-card .lbl,
+        .copilot-card .copilot-q,
+        .copilot-card .copilot-a,
+        .copilot-card .att-table td { color: #0b0b12; }
+        .copilot-card .sub-title,
+        .copilot-card .tx-pane-title,
+        .copilot-card .att-table th { color: #525866; }
+        .copilot-card .tx-line { background: #f1f5f9; color: #0b0b12; border-left: 2px solid #1d4ed8; }
+        .copilot-card .tx-line:hover { background: #e2e8f0; }
+        .copilot-card .tx-meta { color: #1d4ed8; }
+        .copilot-card .copilot-head { color: #0b0b12; }
+        .copilot-card .hub-tabs { background: #ffffff; border: 1.5px solid #0b0b12; }
+        .copilot-card .hub-tab { color: #525866; }
+        .copilot-card .hub-tab.active { background: #d9ff4e; color: #0b0b12; }
+        .copilot-card .copilot-chip { background: #ffffff; color: #0b0b12; border: 1.5px solid #0b0b12; }
+        .copilot-card .copilot-chip:hover { background: #d9ff4e; color: #0b0b12; }
+        .copilot-card .copilot-ask-row input { background: #ffffff; color: #0b0b12; border: 1.5px solid #0b0b12; }
+        .copilot-card .copilot-ask-row button { background: #1d4ed8; color: #ffffff; border: 1.5px solid #0b0b12; }
         .copilot-card .mode-card,
         .copilot-card .dir,
         .copilot-card select,
         .copilot-card input[type="text"],
         .copilot-card input[type="password"] {
-          background: #1e293b;
-          color: #f8fafc;
-          border: 1px solid #334155;
+          background: #ffffff;
+          color: #0b0b12;
+          border: 1.5px solid #0b0b12;
         }
         .copilot-card .mode-card.active,
         .copilot-card .dir.active {
           background: #d9ff4e;
           color: #0b0b12;
-          border-color: #d9ff4e;
+          border-color: #0b0b12;
         }
         .copilot-card .badge {
-          background: #1e293b;
-          color: #e2e8f0;
-          border: 1px solid #334155;
+          background: #ffffff;
+          color: #0b0b12;
+          border: 1.5px solid #0b0b12;
         }
         .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
-        .copilot-card .key-btn { background: #38bdf8; color: #0b0b12; }
+        .copilot-card .key-btn { background: #0b0b12; color: #d9ff4e; }
         .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: rgba(15, 23, 42, 0.42);
+          background: rgba(15, 23, 42, 0.24);
           color: #f8fafc;
-          backdrop-filter: blur(26px) saturate(185%);
-          -webkit-backdrop-filter: blur(26px) saturate(185%);
-          border: 1.5px solid rgba(255, 255, 255, 0.36);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+          backdrop-filter: blur(28px) saturate(185%);
+          -webkit-backdrop-filter: blur(28px) saturate(185%);
+          border: 1.5px solid rgba(255, 255, 255, 0.34);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
         }
         .glass-ui .drag,
         .glass-ui .btn-icon {
           color: #f8fafc;
         }
         .glass-ui .btn-icon {
-          background: rgba(255, 255, 255, 0.16);
-          border-color: rgba(255, 255, 255, 0.32);
+          background: rgba(255, 255, 255, 0.14);
+          border-color: rgba(255, 255, 255, 0.3);
         }
         .glass-ui .btn-icon:hover {
           background: #d9ff4e;
           color: #0b0b12;
         }
-        .glass-ui .drawer {
-          background: rgba(15, 23, 42, 0.48);
+        .glass-ui .copilot-card {
+          background: rgba(15, 23, 42, 0.26);
           color: #f8fafc;
-          backdrop-filter: blur(28px) saturate(185%);
-          -webkit-backdrop-filter: blur(28px) saturate(185%);
-          border: 1.5px solid rgba(255, 255, 255, 0.35);
-          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+          backdrop-filter: blur(30px) saturate(190%);
+          -webkit-backdrop-filter: blur(30px) saturate(190%);
+          border: 1.5px solid rgba(255, 255, 255, 0.32);
+          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
         }
-        .glass-ui .drawer .lbl,
-        .glass-ui .drawer .trow,
-        .glass-ui .drawer .sensor-item,
-        .glass-ui .drawer .d-title,
-        .glass-ui .drawer .feat-title,
-        .glass-ui .drawer .sub-title {
+        .glass-ui .copilot-card .copilot-head,
+        .glass-ui .copilot-card .feat-title,
+        .glass-ui .copilot-card .trow,
+        .glass-ui .copilot-card .sensor-item,
+        .glass-ui .copilot-card .lbl,
+        .glass-ui .copilot-card .copilot-q,
+        .glass-ui .copilot-card .copilot-a,
+        .glass-ui .copilot-card .att-table td { color: #f8fafc; }
+        .glass-ui .copilot-card .sub-title,
+        .glass-ui .copilot-card .tx-pane-title,
+        .glass-ui .copilot-card .att-table th { color: #cbd5e1; }
+        .glass-ui .copilot-card .feat-card,
+        .glass-ui .copilot-card .sensors,
+        .glass-ui .copilot-card .room-box,
+        .glass-ui .copilot-card .tx-pane,
+        .glass-ui .copilot-card .ai-pane,
+        .glass-ui .copilot-card .att-wrap {
+          background: rgba(15, 23, 42, 0.22);
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          backdrop-filter: blur(14px);
+          box-shadow: none;
+        }
+        .glass-ui .copilot-card .tx-line { background: rgba(255, 255, 255, 0.08); color: #f8fafc; border-left-color: #38bdf8; }
+        .glass-ui .copilot-card .tx-meta { color: #38bdf8; }
+        .glass-ui .copilot-card .hub-tabs { background: rgba(15, 23, 42, 0.32); border-color: rgba(255, 255, 255, 0.24); }
+        .glass-ui .copilot-card .hub-tab { color: #cbd5e1; }
+        .glass-ui .copilot-card .hub-tab.active { background: #38bdf8; color: #0b0b12; }
+        .glass-ui .copilot-card .copilot-chip,
+        .glass-ui .copilot-card .mode-card,
+        .glass-ui .copilot-card .dir,
+        .glass-ui .copilot-card select,
+        .glass-ui .copilot-card input[type="text"],
+        .glass-ui .copilot-card input[type="password"] {
+          background: rgba(255, 255, 255, 0.12);
           color: #f8fafc;
+          border-color: rgba(255, 255, 255, 0.26);
+          backdrop-filter: blur(10px);
         }
-        .glass-ui .drawer .sub-title { color: #cbd5e1; }
-        .glass-ui .drawer .sensors,
-        .glass-ui .drawer .room-box,
-        .glass-ui .drawer .feat-card,
-        .glass-ui .drawer .mode-card,
-        .glass-ui .drawer .hud-tab,
-        .glass-ui .drawer .dir,
-        .glass-ui .drawer select,
-        .glass-ui .drawer input[type="text"],
-        .glass-ui .drawer input[type="password"] {
-          background: rgba(15, 23, 42, 0.45);
-          color: #f8fafc;
-          border-color: rgba(255, 255, 255, 0.28);
-          backdrop-filter: blur(12px);
-        }
-        .glass-ui .drawer input::placeholder { color: #94a3b8; }
-        .glass-ui .drawer .badge {
-          background: rgba(255, 255, 255, 0.16);
-          color: #f8fafc;
-          border-color: rgba(255, 255, 255, 0.32);
-        }
-        .glass-ui .drawer .badge.ok { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
-        .glass-ui .drawer .key-btn { background: #d9ff4e; color: #0b0b12; }
-        .glass-ui .drawer select option { background: #0f172a; color: #f8fafc; }
-        .glass-ui .drawer .mode-card.active,
-        .glass-ui .drawer .hud-tab.active,
-        .glass-ui .drawer .dir.active {
+        .glass-ui .copilot-card .mode-card.active,
+        .glass-ui .copilot-card .dir.active {
           background: rgba(217, 255, 78, 0.9);
           color: #0b0b12;
         }
-        .glass-ui .copilot-card {
-          background: rgba(11, 15, 28, 0.42);
-          backdrop-filter: blur(28px) saturate(185%);
-          -webkit-backdrop-filter: blur(28px) saturate(185%);
-          border: 1.5px solid rgba(56, 189, 248, 0.55);
-          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
-        }
-        .glass-ui .tx-pane,
-        .glass-ui .ai-pane {
-          background: rgba(15, 23, 42, 0.34);
-          border-color: rgba(255, 255, 255, 0.18);
-          backdrop-filter: blur(12px);
-        }
+        .glass-ui .copilot-card select option { background: #0f172a; color: #f8fafc; }
+        .glass-ui .copilot-card input::placeholder { color: #cbd5e1; }
+        .glass-ui .copilot-card .badge { background: rgba(255, 255, 255, 0.16); color: #f8fafc; border-color: rgba(255, 255, 255, 0.28); }
+        .glass-ui .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
+        .glass-ui .copilot-card .key-btn { background: #d9ff4e; color: #0b0b12; }
         .feat-card {
           display: flex; flex-direction: column; gap: 7px;
           background: #ffffff; border: 1.5px solid #0b0b12;
@@ -456,14 +474,14 @@
           <div class="copilot-head" id="copilotDragHead" title="Drag Vanish FX Hub">
             <span>🤖 VANISH HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
             <div class="hub-tabs">
-              <button type="button" class="hub-tab active" data-hubtab="ai">🧠 Live AI</button>
+              <button type="button" class="hub-tab active" data-hubtab="cam">🫰 Camera &amp; FX</button>
+              <button type="button" class="hub-tab" data-hubtab="ai">🧠 Live AI</button>
               <button type="button" class="hub-tab" data-hubtab="att">👥 Attendance</button>
-              <button type="button" class="hub-tab" data-hubtab="cam">🫰 Camera &amp; FX</button>
               <button type="button" class="hub-tab" data-hubtab="cfg">⚙ Settings</button>
             </div>
             <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
           </div>
-          <div class="hub-panel active" data-hubpanel="ai">
+          <div class="hub-panel" data-hubpanel="ai">
             <div class="copilot-actions" style="justify-content:space-between;align-items:center;">
               <span style="font-size:10px;font-weight:800;color:#4ade80;">● AUTO LIVE AI</span>
               <div style="display:flex;gap:4px;align-items:center;">
@@ -502,7 +520,7 @@
                 <button type="button" class="copilot-chip" id="attCsvBtn" style="color:#4ade80;">📥 Export CSV</button>
               </div>
             </div>
-            <div style="max-height:260px;overflow-y:auto;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:4px;">
+            <div class="att-wrap" style="max-height:260px;overflow-y:auto;border-radius:10px;padding:4px;">
               <table class="att-table">
                 <thead>
                   <tr><th>Participant</th><th>Status</th><th>Joined</th><th>Left</th><th>Rejoins</th><th>Total</th></tr>
@@ -513,7 +531,7 @@
               </table>
             </div>
           </div>
-          <div class="hub-panel" data-hubpanel="cam" style="max-height:360px;overflow-y:auto;padding-right:2px;">
+          <div class="hub-panel active" data-hubpanel="cam" style="max-height:360px;overflow-y:auto;padding-right:2px;">
             <div class="d-head" style="cursor:default;">
               <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span></div>
               <label style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;cursor:pointer;">
@@ -732,6 +750,7 @@
           <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>Pose</span></button>
           <button type="button" class="btn" id="hudCopilotBtn" title="Open AI Meeting Hub" style="background:#0ea5e9;color:#fff;">🤖 <span>AI</span></button>
           <button type="button" class="btn-icon" id="hudGearBtn" title="Setup &amp; Settings" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⚙ <span>Setup</span></button>
+          <a class="btn-icon" id="hudHomeBtn" href="https://vanish.sqatesting.com/" target="_blank" rel="noopener noreferrer" title="Visit Vanish FX Website" style="text-decoration:none;">🏠</a>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
       </div>
@@ -973,6 +992,7 @@
       startY = e.clientY;
       hostEl.style.bottom = 'auto';
       hostEl.style.right = 'auto';
+      hostEl.style.transform = 'none';
       hostEl.style.left = `${origLeft}px`;
       hostEl.style.top = `${origTop}px`;
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1021,6 +1041,7 @@
       const ny = Math.max(8, Math.min(maxY, rect.top));
       hostEl.style.bottom = 'auto';
       hostEl.style.right = 'auto';
+      hostEl.style.transform = 'none';
       hostEl.style.left = `${nx}px`;
       hostEl.style.top = `${ny}px`;
     });
