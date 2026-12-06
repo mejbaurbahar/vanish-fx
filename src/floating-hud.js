@@ -283,56 +283,73 @@
         }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: rgba(15, 23, 42, 0.28);
+          background: rgba(15, 23, 42, 0.42);
           color: #f8fafc;
           backdrop-filter: blur(26px) saturate(185%);
           -webkit-backdrop-filter: blur(26px) saturate(185%);
           border: 1.5px solid rgba(255, 255, 255, 0.36);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.32);
+          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
         }
         .glass-ui .drag,
         .glass-ui .btn-icon {
           color: #f8fafc;
         }
         .glass-ui .btn-icon {
-          background: rgba(255, 255, 255, 0.14);
-          border-color: rgba(255, 255, 255, 0.28);
+          background: rgba(255, 255, 255, 0.16);
+          border-color: rgba(255, 255, 255, 0.32);
+        }
+        .glass-ui .btn-icon:hover {
+          background: #d9ff4e;
+          color: #0b0b12;
         }
         .glass-ui .drawer {
-          background: rgba(15, 23, 42, 0.36);
+          background: rgba(15, 23, 42, 0.48);
           color: #f8fafc;
           backdrop-filter: blur(28px) saturate(185%);
           -webkit-backdrop-filter: blur(28px) saturate(185%);
           border: 1.5px solid rgba(255, 255, 255, 0.35);
-          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
         }
         .glass-ui .drawer .lbl,
         .glass-ui .drawer .trow,
         .glass-ui .drawer .sensor-item,
-        .glass-ui .drawer .d-title {
+        .glass-ui .drawer .d-title,
+        .glass-ui .drawer .feat-title,
+        .glass-ui .drawer .sub-title {
           color: #f8fafc;
         }
+        .glass-ui .drawer .sub-title { color: #cbd5e1; }
+        .glass-ui .drawer .sensors,
         .glass-ui .drawer .room-box,
-        .glass-ui .drawer .sensor-strip,
+        .glass-ui .drawer .feat-card,
         .glass-ui .drawer .mode-card,
         .glass-ui .drawer .hud-tab,
         .glass-ui .drawer .dir,
         .glass-ui .drawer select,
-        .glass-ui .drawer input {
-          background: rgba(255, 255, 255, 0.12);
+        .glass-ui .drawer input[type="text"],
+        .glass-ui .drawer input[type="password"] {
+          background: rgba(15, 23, 42, 0.45);
           color: #f8fafc;
-          border-color: rgba(255, 255, 255, 0.26);
+          border-color: rgba(255, 255, 255, 0.28);
           backdrop-filter: blur(12px);
         }
+        .glass-ui .drawer input::placeholder { color: #94a3b8; }
+        .glass-ui .drawer .badge {
+          background: rgba(255, 255, 255, 0.16);
+          color: #f8fafc;
+          border-color: rgba(255, 255, 255, 0.32);
+        }
+        .glass-ui .drawer .badge.ok { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
+        .glass-ui .drawer .key-btn { background: #d9ff4e; color: #0b0b12; }
         .glass-ui .drawer select option { background: #0f172a; color: #f8fafc; }
         .glass-ui .drawer .mode-card.active,
         .glass-ui .drawer .hud-tab.active,
         .glass-ui .drawer .dir.active {
-          background: rgba(217, 255, 78, 0.85);
+          background: rgba(217, 255, 78, 0.9);
           color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: rgba(11, 15, 28, 0.34);
+          background: rgba(11, 15, 28, 0.42);
           backdrop-filter: blur(28px) saturate(185%);
           -webkit-backdrop-filter: blur(28px) saturate(185%);
           border: 1.5px solid rgba(56, 189, 248, 0.55);
@@ -340,10 +357,18 @@
         }
         .glass-ui .tx-pane,
         .glass-ui .ai-pane {
-          background: rgba(15, 23, 42, 0.28);
-          border-color: rgba(255, 255, 255, 0.16);
+          background: rgba(15, 23, 42, 0.34);
+          border-color: rgba(255, 255, 255, 0.18);
           backdrop-filter: blur(12px);
         }
+        .feat-card {
+          display: flex; flex-direction: column; gap: 7px;
+          background: #ffffff; border: 1.5px solid #0b0b12;
+          border-radius: 12px; padding: 8px 10px; box-shadow: 1px 2px 0 #0b0b12;
+        }
+        .feat-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(148,163,184,0.45); padding-bottom: 4px; }
+        .feat-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #0b0b12; }
+        .sub-title { font-size: 9.5px; font-weight: 700; color: #64748b; }
         .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; gap: 6px; }
         .copilot-head:active { cursor: grabbing; }
         .hub-tabs { display: inline-flex; gap: 4px; background: #1e293b; padding: 2px; border-radius: 8px; border: 1px solid #334155; }
@@ -471,47 +496,59 @@
             </div>
 
             <div class="hud-tabs">
-              <button type="button" class="hud-tab active" data-htab="vanish">🫰 Vanish</button>
-              <button type="button" class="hud-tab" data-htab="studio">✨ Studio</button>
-              <button type="button" class="hud-tab" data-htab="copilot">🤖 AI</button>
+              <button type="button" class="hud-tab active" data-htab="vanish">🫰 Vanish &amp; UI</button>
+              <button type="button" class="hud-tab" data-htab="studio">✨ Camera FX</button>
+              <button type="button" class="hud-tab" data-htab="copilot">🤖 AI &amp; Keys</button>
             </div>
 
             <div class="hud-panel active" data-hpanel="vanish">
-              <div class="field">
-                <span class="lbl">How to Vanish</span>
-                <div class="mode-grid" id="hudTriggerGrid">
-                  <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
-                  <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
-                  <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
-                  <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+              <div class="feat-card">
+                <div class="feat-head">
+                  <span class="feat-title">Main · Vanish &amp; Pose</span>
+                  <span class="sub-title">Camera Effects</span>
+                </div>
+                <div class="field">
+                  <span class="lbl">Trigger Mode (Sub-option)</span>
+                  <div class="mode-grid" id="hudTriggerGrid">
+                    <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
+                    <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
+                    <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
+                    <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+                  </div>
+                </div>
+
+                <div class="row2">
+                  <div class="field">
+                    <span class="lbl">When Triggered</span>
+                    <select id="hudAction">
+                      <option value="vanish">Hide Me (Empty Room)</option>
+                      <option value="loop">Loop My Pose (AFK)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <span class="lbl">Keyboard Shortcut</span>
+                    <select id="hudHotkey">
+                      <option value="Alt+Shift+S">Alt+Shift+S</option>
+                      <option value="Alt+Shift+V">Alt+Shift+V</option>
+                      <option value="Alt+Shift+X">Alt+Shift+X</option>
+                      <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div class="row2">
-                <div class="field">
-                  <span class="lbl">When Triggered</span>
-                  <select id="hudAction">
-                    <option value="vanish">Hide Me (Empty Room)</option>
-                    <option value="loop">Loop My Pose (AFK)</option>
-                  </select>
+              <div class="feat-card">
+                <div class="feat-head">
+                  <span class="feat-title">Sub · Display &amp; Theme</span>
+                  <span class="sub-title">HUD Style</span>
                 </div>
                 <div class="field">
-                  <span class="lbl">Keyboard Shortcut</span>
-                  <select id="hudHotkey">
-                    <option value="Alt+Shift+S">Alt+Shift+S</option>
-                    <option value="Alt+Shift+V">Alt+Shift+V</option>
-                    <option value="Alt+Shift+X">Alt+Shift+X</option>
-                    <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
+                  <span class="lbl">UI Appearance</span>
+                  <select id="hudThemeSelect">
+                    <option value="solid">Solid (Default)</option>
+                    <option value="glass">Glassy Screen (Frosted)</option>
                   </select>
                 </div>
-              </div>
-
-              <div class="field">
-                <span class="lbl">UI Appearance</span>
-                <select id="hudThemeSelect">
-                  <option value="solid">Solid (Default)</option>
-                  <option value="glass">Glassy Screen (Frosted)</option>
-                </select>
               </div>
 
               <div class="row2">
