@@ -347,19 +347,19 @@
         .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.34));
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.64), rgba(30, 41, 59, 0.72));
           color: #f8fafc;
-          backdrop-filter: blur(38px) saturate(210%);
-          -webkit-backdrop-filter: blur(38px) saturate(210%);
+          backdrop-filter: blur(36px) saturate(195%);
+          -webkit-backdrop-filter: blur(36px) saturate(195%);
           border: 1.5px solid rgba(255, 255, 255, 0.38);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 34px rgba(0, 0, 0, 0.24);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 34px rgba(0, 0, 0, 0.26);
         }
         .glass-ui .drag,
         .glass-ui .btn-icon {
           color: #f8fafc;
         }
         .glass-ui .btn-icon {
-          background: rgba(255, 255, 255, 0.12);
+          background: rgba(255, 255, 255, 0.14);
           border-color: rgba(255, 255, 255, 0.34);
           backdrop-filter: blur(12px);
         }
@@ -368,13 +368,13 @@
           color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.38));
+          background: linear-gradient(160deg, rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.74));
           color: #f8fafc;
-          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
-          backdrop-filter: blur(42px) saturate(220%);
-          -webkit-backdrop-filter: blur(42px) saturate(220%);
+          text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+          backdrop-filter: blur(40px) saturate(200%);
+          -webkit-backdrop-filter: blur(40px) saturate(200%);
           border: 1.5px solid rgba(255, 255, 255, 0.38);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 20px 52px rgba(0, 0, 0, 0.3);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 20px 52px rgba(0, 0, 0, 0.32);
         }
         .glass-ui .copilot-card .copilot-head,
         .glass-ui .copilot-card .feat-title,
@@ -386,22 +386,22 @@
         .glass-ui .copilot-card .att-table td { color: #f8fafc; }
         .glass-ui .copilot-card .sub-title,
         .glass-ui .copilot-card .tx-pane-title,
-        .glass-ui .copilot-card .att-table th { color: #cbd5e1; }
+        .glass-ui .copilot-card .att-table th { color: #e2e8f0; }
         .glass-ui .copilot-card .feat-card,
         .glass-ui .copilot-card .sensors,
         .glass-ui .copilot-card .room-box,
         .glass-ui .copilot-card .tx-pane,
         .glass-ui .copilot-card .ai-pane,
         .glass-ui .copilot-card .att-wrap {
-          background: rgba(15, 23, 42, 0.12);
+          background: rgba(15, 23, 42, 0.42);
           border: 1px solid rgba(255, 255, 255, 0.24);
           backdrop-filter: blur(18px);
-          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
         }
-        .glass-ui .copilot-card .tx-line { background: rgba(255, 255, 255, 0.08); color: #f8fafc; border-left-color: #38bdf8; }
+        .glass-ui .copilot-card .tx-line { background: rgba(255, 255, 255, 0.1); color: #f8fafc; border-left-color: #38bdf8; }
         .glass-ui .copilot-card .tx-meta { color: #38bdf8; }
-        .glass-ui .copilot-card .hub-tabs { background: rgba(15, 23, 42, 0.32); border-color: rgba(255, 255, 255, 0.24); }
-        .glass-ui .copilot-card .hub-tab { color: #cbd5e1; }
+        .glass-ui .copilot-card .hub-tabs { background: rgba(15, 23, 42, 0.56); border-color: rgba(255, 255, 255, 0.26); }
+        .glass-ui .copilot-card .hub-tab { color: #e2e8f0; }
         .glass-ui .copilot-card .hub-tab.active { background: #38bdf8; color: #0b0b12; }
         .glass-ui .copilot-card .copilot-chip,
         .glass-ui .copilot-card .mode-card,
