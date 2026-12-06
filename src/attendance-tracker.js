@@ -71,6 +71,7 @@
       this.onChange = onChange;
       this.records = new Map();
       this.timer = null;
+      this.tickTimer = null;
       this.missCounts = new Map();
     }
 
@@ -78,12 +79,21 @@
       if (this.timer) return;
       this.scan();
       this.timer = setInterval(() => this.scan(), 2000);
+      this.tickTimer = setInterval(() => {
+        if (this.records.size > 0 && typeof this.onChange === 'function') {
+          this.onChange(this.getSummary());
+        }
+      }, 1000);
     }
 
     stop() {
       if (this.timer) {
         clearInterval(this.timer);
         this.timer = null;
+      }
+      if (this.tickTimer) {
+        clearInterval(this.tickTimer);
+        this.tickTimer = null;
       }
     }
 
@@ -225,6 +235,13 @@
         totalCount: list.length,
         list,
       };
+    }
+
+    getAvatarForName(name) {
+      const k = canonicalKey(cleanName(name));
+      if (!k) return '';
+      const rec = this.records.get(k);
+      return rec && rec.avatar ? rec.avatar : '';
     }
 
     exportCsv() {

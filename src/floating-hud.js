@@ -1148,19 +1148,39 @@
       row.className = 'tx-line';
       const meta = document.createElement('div');
       meta.className = 'tx-meta';
+      const leftMeta = document.createElement('span');
+      leftMeta.style.cssText = 'display:inline-flex;align-items:center;gap:5px;min-width:0;';
+      const avatarUrl =
+        item.avatar ||
+        (attendanceTracker && typeof attendanceTracker.getAvatarForName === 'function'
+          ? attendanceTracker.getAvatarForName(item.speaker)
+          : '');
+      if (avatarUrl) {
+        const img = document.createElement('img');
+        img.src = avatarUrl;
+        img.alt = '';
+        img.style.cssText = 'width:16px;height:16px;border-radius:999px;object-fit:cover;flex-shrink:0;';
+        leftMeta.appendChild(img);
+      } else {
+        const av = document.createElement('span');
+        av.style.cssText = 'width:16px;height:16px;border-radius:999px;background:#334155;color:#e2e8f0;font-size:8px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;';
+        av.textContent = (item.speaker || 'S').slice(0, 2).toUpperCase();
+        leftMeta.appendChild(av);
+      }
       const sp = document.createElement('span');
       sp.textContent = `${item.speaker || 'Speaker'}${item.lang ? ` · ${item.lang}` : ''}`;
+      leftMeta.appendChild(sp);
       const tm = document.createElement('span');
       tm.style.color = '#64748b';
       tm.textContent = item.time || '';
-      meta.appendChild(sp);
+      meta.appendChild(leftMeta);
       meta.appendChild(tm);
       const txt = document.createElement('div');
       txt.textContent = item.text || '';
       row.appendChild(meta);
       row.appendChild(txt);
       row.addEventListener('click', () => {
-        askCopilot(`${item.speaker || 'Speaker'} said: "${item.text}". Give me the best answer or follow-up question.`, 'ASK');
+        askCopilot(`${item.speaker || 'Speaker'} asked: "${item.text}". Give me the best answer or follow-up question.`, 'ASK');
       });
       txList.appendChild(row);
     }

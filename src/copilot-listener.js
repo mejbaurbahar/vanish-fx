@@ -50,7 +50,7 @@
       this.recognition = null;
     }
 
-    _recordLine(text, speaker = 'Speaker') {
+    _recordLine(text, speaker = 'Speaker', avatar = '') {
       const clean = (text || '').trim().replace(/\s+/g, ' ');
       if (clean.length < 4 || SYSTEM_NOISE_RE.test(clean)) return;
       const cleanSpeaker = (speaker || 'Speaker').trim().replace(/\s+/g, ' ').slice(0, 48) || 'Speaker';
@@ -62,8 +62,9 @@
       if (prev && prev.speaker === cleanSpeaker && clean.startsWith(prev.text)) {
         prev.text = clean;
         prev.lang = lang;
+        if (!prev.avatar && avatar) prev.avatar = avatar;
       } else {
-        this.transcript.push({ time: stamp, speaker: cleanSpeaker, text: clean, lang });
+        this.transcript.push({ time: stamp, speaker: cleanSpeaker, avatar: avatar || '', text: clean, lang });
         if (this.transcript.length > 160) this.transcript.shift();
       }
       if (typeof this.onTranscript === 'function') {
@@ -171,6 +172,7 @@
           const txt = (last && last.textContent ? last.textContent : '').trim();
           if (txt) {
             let speaker = 'Speaker';
+            let avatar = '';
             const container = last.closest('.nMcdL, .TBMuR, [data-tid="closed-caption-renderer"], .a4cQT > div') || last.parentElement;
             const spEl = (container && container.querySelector(speakerSel.split(',').map((s) => s.trim().split(' ').pop()).join(','))) || null;
             if (spEl && spEl.textContent) {
@@ -181,7 +183,9 @@
                 speaker = allSp[allSp.length - 1].textContent.trim();
               }
             }
-            return { text: txt, speaker };
+            const imgEl = container && container.querySelector('img[src^="http"], img[src^="data:"]');
+            if (imgEl && imgEl.src) avatar = imgEl.src;
+            return { text: txt, speaker, avatar };
           }
         }
       }
@@ -199,11 +203,11 @@
 
     _flushPendingCaption() {
       if (!this.pendingCap || !this.pendingCap.text) return;
-      const { text, speaker } = this.pendingCap;
+      const { text, speaker, avatar } = this.pendingCap;
       this.pendingCap = null;
       clearTimeout(this.pendingTimer);
       this.pendingTimer = null;
-      this._recordLine(text, speaker);
+      this._recordLine(text, speaker, avatar);
     }
 
     _scanCaptions() {
@@ -223,10 +227,10 @@
 
       const endsSentence = /[.?!؟？।]\s*$/.test(candidate);
       if (endsSentence) {
-        this.pendingCap = { text: candidate, speaker: cap.speaker };
+        this.pendingCap = { text: candidate, speaker: cap.speaker, avatar: cap.avatar || '' };
         this._flushPendingCaption();
       } else {
-        this.pendingCap = { text: candidate, speaker: cap.speaker };
+        this.pendingCap = { text: candidate, speaker: cap.speaker, avatar: cap.avatar || '' };
         clearTimeout(this.pendingTimer);
         this.pendingTimer = setTimeout(() => this._flushPendingCaption(), 1300);
       }
