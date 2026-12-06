@@ -378,12 +378,12 @@
         .hub-panel.active { display: flex; }
         .copilot-split { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 8px; }
         @media (max-width: 540px) { .copilot-split { grid-template-columns: 1fr; } }
-        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; max-height: 290px; overflow-y: auto; }
         .tx-pane-title { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
         .tx-line { font-size: 11px; line-height: 1.35; color: #cbd5e1; padding: 4px 6px; border-radius: 6px; background: rgba(30, 41, 59, 0.55); cursor: pointer; border-left: 2px solid #475569; }
         .tx-line:hover { border-left-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
         .tx-meta { font-size: 9.5px; font-weight: 800; color: #38bdf8; display: flex; justify-content: space-between; gap: 4px; }
-        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; }
         .att-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
         .att-table th { text-align: left; color: #94a3b8; font-weight: 800; padding: 4px 5px; border-bottom: 1px solid #334155; font-size: 9.5px; text-transform: uppercase; }
         .att-table td { padding: 5px; border-bottom: 1px solid #1e293b; color: #e2e8f0; vertical-align: middle; }
@@ -425,34 +425,33 @@
             <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
           </div>
           <div class="hub-panel active" data-hubpanel="ai">
-            <div class="copilot-actions">
-              <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to answer/say right now">💡 Answer</button>
-              <button type="button" class="copilot-chip" id="copilotAskNextBtn" title="Suggest smart questions to ask & talking points based on the meeting">❓ Ask Next</button>
-              <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
-              <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen</button>
-              <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
-              <select id="hubListenLang" class="copilot-chip" title="Spoken language for mic capture" style="padding:2px 5px;background:#1e293b;color:#fbbf24;border:1px solid #334155;border-radius:6px;font-size:10px;font-weight:800;width:auto;">
-                <option value="auto">🎙️ Auto</option>
-                <option value="en-US">🎙️ English</option>
-                <option value="bn-BD">🎙️ বাংলা</option>
-                <option value="hi-IN">🎙️ हिन्दी</option>
-                <option value="ar-SA">🎙️ العربية</option>
-              </select>
-              <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
+            <div class="copilot-actions" style="justify-content:space-between;align-items:center;">
+              <span style="font-size:10px;font-weight:800;color:#4ade80;">● AUTO LIVE AI</span>
+              <div style="display:flex;gap:4px;align-items:center;">
+                <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions">💬 CC</button>
+                <select id="hubListenLang" class="copilot-chip" title="Spoken language" style="padding:2px 5px;background:#1e293b;color:#fbbf24;border:1px solid #334155;border-radius:6px;font-size:10px;font-weight:800;width:auto;">
+                  <option value="auto">🎙️ Auto</option>
+                  <option value="en-US">🎙️ English</option>
+                  <option value="bn-BD">🎙️ বাংলা</option>
+                  <option value="hi-IN">🎙️ हिन्दी</option>
+                  <option value="ar-SA">🎙️ العربية</option>
+                </select>
+                <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy AI output">📋 Copy</button>
+              </div>
             </div>
             <div class="copilot-split">
               <div class="tx-pane" id="txPane">
-                <div class="tx-pane-title">Live Speakers (Click line to ask)</div>
-                <div id="txList" style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:10.5px;color:#64748b;">Waiting for live speech / captions...</span></div>
+                <div class="tx-pane-title">Live Speakers</div>
+                <div id="txList" style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:10.5px;color:#64748b;">Listening automatically in meeting...</span></div>
               </div>
               <div class="ai-pane">
-                <div class="copilot-q" id="copilotQ">Listening for questions &amp; topics...</div>
+                <div class="copilot-q" id="copilotQ">Auto-detecting questions &amp; suggestions...</div>
                 <div class="copilot-a" id="copilotA"></div>
               </div>
             </div>
             <button type="button" id="copilotSwitchFree" style="display:none;background:#38bdf8;color:#0b0b12;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">⚡ Switch to Free ChatGPT &amp; Retry</button>
             <form class="copilot-ask-row" id="copilotForm">
-              <input type="text" id="copilotManualInput" placeholder="Ask anything privately..." />
+              <input type="text" id="copilotManualInput" placeholder="Optional: ask privately (or Alt+Shift+C for Screen AI)..." />
               <button type="submit">Ask</button>
             </form>
           </div>
@@ -797,7 +796,6 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     });
-    q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotCcBtn').addEventListener('click', () => {
       const ccBtn =
         document.querySelector('button[aria-label*="Turn on captions" i], button[aria-label*="Turn off captions" i], button[data-tid="toggle-captions-button"]') ||
@@ -806,30 +804,6 @@
         ccBtn.click();
         setTimeout(syncCcChip, 350);
       }
-    });
-    q('copilotSuggestBtn').addEventListener('click', () => {
-      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
-      const prompt = tx
-        ? `Based on this live meeting transcript, what is the best answer or response I should give right now?\n\n${tx.slice(-1800)}`
-        : (lastCopilotQuestion || 'Give me a concise, confident meeting status update I can say right now.');
-      askCopilot(prompt, 'ASK');
-    });
-    q('copilotAskNextBtn').addEventListener('click', () => {
-      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
-      const prompt = tx
-        ? `Based on what others said in this meeting, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx.slice(-2400)}`
-        : (lastCopilotQuestion || 'Suggest 3 sharp questions I can ask in this meeting and strong talking points to share.');
-      askCopilot(prompt, 'ASK_COACH');
-    });
-    q('copilotNotesBtn').addEventListener('click', () => {
-      const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function' ? copilotListener.getTranscriptText() : '';
-      if (!tx) {
-        q('copilotCard').classList.add('open');
-        q('copilotQ').textContent = '📝 Meeting Notes';
-        q('copilotA').textContent = '⚠️ No live transcript captured yet. Enable Private AI Answer (Auto) during the call or ask a question first.';
-        return;
-      }
-      askCopilot(tx.slice(-6000), 'ASK_NOTES');
     });
     q('copilotCopyBtn').addEventListener('click', () => {
       const txt = (q('copilotA').textContent || '').trim();
