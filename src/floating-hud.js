@@ -485,7 +485,10 @@
               <button type="button" class="hub-tab" data-hubtab="att">👥 Attendance</button>
               <button type="button" class="hub-tab" data-hubtab="cfg">⚙ Settings</button>
             </div>
-            <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="copilot-chip" id="hudQuickSnapBtn" title="Quick Snap Vanish / Return from any tab" style="padding:2px 7px;">🫰 Snap</button>
+              <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
+            </div>
           </div>
           <div class="hub-panel" data-hubpanel="ai">
             <div class="copilot-actions" style="justify-content:space-between;align-items:center;">
@@ -778,9 +781,30 @@
     renderState();
   }
 
+  function triggerSnapSmart() {
+    if (latestState.inCall) {
+      postCmd('TOGGLE_SNAP');
+      return;
+    }
+    const camBtn = document.querySelector(
+      'button[aria-label*="Turn on camera" i], button[data-tid="toggle-video"][aria-pressed="false"]'
+    );
+    if (camBtn) {
+      camBtn.click();
+      setTimeout(() => postCmd('TOGGLE_SNAP'), 1400);
+    } else if (shadow) {
+      const st = shadow.getElementById('hudStatus');
+      if (st) {
+        st.textContent = 'Cam Off';
+        setTimeout(renderState, 1800);
+      }
+    }
+  }
+
   function bindEvents() {
     const q = (id) => shadow.getElementById(id);
-    q('hudSnapBtn').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
+    q('hudSnapBtn').addEventListener('click', triggerSnapSmart);
+    if (q('hudQuickSnapBtn')) q('hudQuickSnapBtn').addEventListener('click', triggerSnapSmart);
     q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
     if (q('hudPipBtn')) q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
@@ -1138,6 +1162,7 @@
     const dot = q('hudDot');
     const st = q('hudStatus');
     const snapBtn = q('hudSnapBtn');
+    const quickSnapBtn = q('hudQuickSnapBtn');
     const poseBtn = q('hudPoseBtn');
 
     q('hudMicBar').style.width = `${Math.round((latestState.audioLevel || 0) * 100)}%`;
@@ -1187,6 +1212,7 @@
       st.textContent = 'Vanished';
       snapBtn.classList.add('vanished');
       snapBtn.querySelector('span').textContent = 'RETURN';
+      if (quickSnapBtn) quickSnapBtn.textContent = '🫰 Return';
       poseBtn.classList.remove('looping');
       poseBtn.querySelector('span').textContent = 'POSE';
     } else if (latestState.inCall) {
@@ -1194,6 +1220,7 @@
       st.textContent = 'Active';
       snapBtn.classList.remove('vanished');
       snapBtn.querySelector('span').textContent = 'SNAP';
+      if (quickSnapBtn) quickSnapBtn.textContent = '🫰 Snap';
       poseBtn.classList.remove('looping');
       poseBtn.querySelector('span').textContent = 'POSE';
     } else {

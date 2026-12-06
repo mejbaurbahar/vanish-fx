@@ -64,15 +64,17 @@
       const cleanSpeaker = (speaker || 'Speaker').trim().replace(/\s+/g, ' ').slice(0, 48) || 'Speaker';
       const prev = this.transcript[this.transcript.length - 1];
       if (prev && prev.text === clean && prev.speaker === cleanSpeaker) return;
-      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const now = Date.now();
+      const stamp = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       const lang = detectSpokenLanguage(clean);
       this.detectedLang = lang;
-      if (prev && prev.speaker === cleanSpeaker && clean.startsWith(prev.text)) {
+      if (prev && prev.speaker === cleanSpeaker && now - (prev.ts || 0) < 6000 && clean.startsWith(prev.text)) {
         prev.text = clean;
         prev.lang = lang;
+        prev.ts = now;
         if (!prev.avatar && avatar) prev.avatar = avatar;
       } else {
-        this.transcript.push({ time: stamp, speaker: cleanSpeaker, avatar: avatar || '', text: clean, lang });
+        this.transcript.push({ time: stamp, ts: now, speaker: cleanSpeaker, avatar: avatar || '', text: clean, lang });
         if (this.transcript.length > 160) this.transcript.shift();
       }
       if (typeof this.onTranscript === 'function') {
