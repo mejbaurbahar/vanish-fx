@@ -47,9 +47,9 @@
           <span class="btn-icon">🫰</span>
           <span id="snapBtnLabel">SNAP NOW</span>
         </button>
-        <button id="loopBtn" class="btn-loop" title="Capture a natural pose loop (Alt+Shift+P)">
+        <button id="loopBtn" class="btn-loop" title="Record a few natural seconds that replay on a loop while you step away (Alt+Shift+P). Press again to stop.">
           <span class="btn-icon">∞</span>
-          <span id="loopBtnLabel">SET POSE</span>
+          <span id="loopBtnLabel">Record Pose</span>
         </button>
       </div>
       <div class="action-sub">
@@ -64,6 +64,8 @@
         <button type="button" class="tab-btn active" data-tab="vanish">🫰 Vanish</button>
         <button type="button" class="tab-btn" data-tab="studio">✨ Studio FX</button>
         <button type="button" class="tab-btn" data-tab="copilot">🤖 AI Copilot</button>
+        <button type="button" class="tab-btn" data-tab="live">🧠 Live AI</button>
+        <button type="button" class="tab-btn" data-tab="attendance">👥 Attendance</button>
       </div>
 
       <div class="tab-panel active" data-panel="vanish">
@@ -78,10 +80,10 @@
             </select>
           </div>
           <div class="control-item">
-            <label class="lbl" for="vanishAction">Snap does</label>
+            <label class="lbl" for="vanishAction" title="What your trigger (snap, clap, wave, hotkey) does">Snap / hotkey does</label>
             <select id="vanishAction" class="select">
-              <option value="vanish">Vanish (Room)</option>
-              <option value="loop">Pose Loop (AFK)</option>
+              <option value="vanish">Vanish (Empty Room)</option>
+              <option value="loop">Start / stop Pose (AFK)</option>
             </select>
           </div>
         </div>
@@ -103,10 +105,21 @@
           </div>
         </div>
 
+        <div class="pose-help" id="poseHelp">
+          <div class="pose-help-title">∞ Pose · look present while you step away</div>
+          <ol>
+            <li>Press <b>Record Pose</b></li>
+            <li>Sit naturally and look at the camera for <b id="poseHelpSecs">3</b>s</li>
+            <li>When it says <b>Pose playing</b>, you can step away</li>
+            <li>Press <b>Stop Pose</b> to come back smoothly</li>
+          </ol>
+          <div class="pose-hint" id="poseHint">Press Record Pose, then sit naturally for 3s.</div>
+        </div>
+
         <div class="control-row-2">
           <div class="control-item">
             <div class="control-head">
-              <label for="poseDuration">Pose time</label>
+              <label for="poseDuration" title="How many seconds of you sitting naturally get recorded and replayed">Recording length</label>
               <span class="val" id="poseDurationVal">3s</span>
             </div>
             <input type="range" id="poseDuration" min="3" max="10" step="1" value="3" />
@@ -123,11 +136,10 @@
         <div class="control-row-2">
           <div class="control-item">
             <div class="control-head">
-              <label for="posePart">What to record</label>
+              <label for="posePart" title="Which part of the picture is replayed">What to loop</label>
               <select id="posePart" class="select compact">
-                <option value="full">Full Camera</option>
-                <option value="upper">Face &amp; Upper</option>
-                <option value="person">Person Only</option>
+                <option value="full">Whole picture (best)</option>
+                <option value="upper">Face &amp; upper body</option>
               </select>
             </div>
           </div>
@@ -140,6 +152,14 @@
               <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
             </select>
           </div>
+        </div>
+
+        <div class="control-item">
+          <label class="lbl" for="hudThemeSelect">UI appearance</label>
+          <select id="hudThemeSelect" class="select compact" style="width:100%;">
+            <option value="glass">Glassy Screen (Default)</option>
+            <option value="solid">Solid</option>
+          </select>
         </div>
 
         <div class="control-item">
@@ -251,9 +271,9 @@
           <div class="control-head">
             <label for="listenLang">Voice Listen</label>
             <select id="listenLang" class="select compact">
-              <option value="auto">Auto (Browser + Captions)</option>
+              <option value="auto">Auto (English / Bangla / Hindi)</option>
               <option value="en-US">English (en-US)</option>
-              <option value="bn-BD">Bengali (bn-BD)</option>
+              <option value="bn-BD">Bangla / বাংলা (best for Bangla)</option>
               <option value="ar-SA">Arabic (ar-SA)</option>
               <option value="hi-IN">Hindi (hi-IN)</option>
               <option value="ur-PK">Urdu (ur-PK)</option>
@@ -286,7 +306,7 @@
           <input type="password" id="grokApiKey" class="select" placeholder="xai-... (console.x.ai)" style="width:100%;display:none;" />
 
           <input type="text" id="copilotRole" class="select" placeholder="Optional role/context (e.g. Senior QA Lead)" maxlength="80" style="width:100%;margin-top:6px;" />
-          <div id="apiKeyStatus" style="font-size:11px;color:#64748b;margin-top:4px;">API key required (OpenAI, Gemini, or Grok)</div>
+          <div id="apiKeyStatus" style="font-size:11px;color:#cbd5e1;margin-top:4px;">API key required (OpenAI, Gemini, or Grok)</div>
         </div>
 
         <div class="toggle-row">
@@ -298,12 +318,47 @@
         </div>
 
         <div class="toggle-row">
+          <span>Auto-send resource links to chat</span>
+          <label class="switch small">
+            <input type="checkbox" id="autoSendChatToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
           <span>Require mic snap click</span>
           <label class="switch small">
             <input type="checkbox" id="audioConfirmToggle" checked />
             <span class="slider"></span>
           </label>
         </div>
+      </div>
+
+      <div class="tab-panel" data-panel="live">
+        <div class="action-sub">
+          <button type="button" id="liveCcBtn" class="btn-secondary">💬 Toggle CC</button>
+          <button type="button" id="liveSendBtn" class="btn-secondary">📨 Send Chat</button>
+          <button type="button" id="liveCopyBtn" class="btn-secondary">📋 Copy</button>
+        </div>
+        <div class="lbl">Live speakers</div>
+        <div id="liveTx" class="feed">Open a Meet call with captions on to see live speech here.</div>
+        <div class="lbl">Question &amp; answer</div>
+        <div id="liveQ" class="feed small"></div>
+        <div id="liveA" class="feed small">No answer yet.</div>
+        <form id="liveAskForm" class="ask-row">
+          <input type="text" id="liveAskInput" class="select" placeholder="Ask privately…" maxlength="400" />
+          <button type="submit" class="btn-secondary" style="flex:0 0 auto;">Ask</button>
+        </form>
+        <div id="liveStatus" class="lbl"></div>
+      </div>
+
+      <div class="tab-panel" data-panel="attendance">
+        <div class="control-head"><span id="attSummary">Join a call to track attendance</span></div>
+        <div class="action-sub">
+          <button type="button" id="attCopyBtn" class="btn-secondary">📋 Copy</button>
+          <button type="button" id="attCsvBtn" class="btn-secondary">📥 Export CSV</button>
+        </div>
+        <div id="attList" class="feed tall"></div>
       </div>
     </section>
 

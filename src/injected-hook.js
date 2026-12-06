@@ -12,6 +12,8 @@
     sensitivity: 6,
     dustDuration: 2.2,
     poseDuration: 3,
+    cleanRoomDuration: 3,
+    posePart: 'full',
     dustDirection: 'right',
     autoMute: true,
     audioConfirm: true,
@@ -100,6 +102,7 @@
   window.addEventListener('keydown', (e) => {
     if (matchesHotkey(e, currentSettings.hotkey)) {
       e.preventDefault();
+      if (e.repeat) return; // a held key must not flip vanish on/off dozens of times a second
       activePipelines.forEach((p) => {
         if (!p.destroyed) {
           if (currentSettings.vanishAction === 'loop') p.togglePresenceLoop();
@@ -108,6 +111,7 @@
       });
     } else if (e.altKey && e.shiftKey && (e.code === 'KeyP' || e.key.toLowerCase() === 'p')) {
       e.preventDefault();
+      if (e.repeat) return;
       activePipelines.forEach((p) => {
         if (!p.destroyed) p.togglePresenceLoop();
       });

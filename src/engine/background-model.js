@@ -39,14 +39,6 @@
       this.lastSegSentAt = 0;
       this.segSeq = 0;
 
-      // Pre-allocated canvases for smart live-background vanish compositing
-      this._smartMaskCanvas = document.createElement('canvas');
-      this._smartMaskCanvas.width = procW;
-      this._smartMaskCanvas.height = procH;
-      this._smartMaskCtx = this._smartMaskCanvas.getContext('2d');
-      this._smartPatchCanvas = document.createElement('canvas');
-      this._smartPatchCtx = this._smartPatchCanvas.getContext('2d');
-
       // Auto + Manual Clean Room Capture (full-resolution temporal median plate)
       this.cleanCaptureActive = false;
       this.autoCleanDone = false;
@@ -102,6 +94,83 @@
       this.featherCanvas.height = procH;
       this.featherCtx = this.featherCanvas.getContext('2d', { willReadFrequently: true });
       this.featherImg = this.featherCtx.createImageData(procW, procH);
+      this._loadSavedPlate();
+    }
+
+    // ---- Saved empty-room photo (survives refresh / next meeting) -------------------------------------
+    _plateDb() {
+      return new Promise((resolve, reject) => {
+        const r = indexedDB.open('vanish-fx', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('plate');
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+    }
+
+    async _persistPlate() {
+      try {
+        const blob = await new Promise((res) => this.cleanPlateCanvas.toBlob(res, 'image/jpeg', 0.92));
+        if (!blob) return;
+        const db = await this._plateDb();
+        db.transaction('plate', 'readwrite').objectStore('plate').put({ blob, w: this.fullW, h: this.fullH, at: Date.now() }, 'main');
+      } catch (_) {}
+    }
+
+    async _loadSavedPlate() {
+      if (typeof indexedDB === 'undefined' || this.hasCleanPlate || this.cleanCaptureActive) return;
+      try {
+        const db = await this._plateDb();
+        const rec = await new Promise((res, rej) => {
+          const q = db.transaction('plate').objectStore('plate').get('main');
+          q.onsuccess = () => res(q.result);
+          q.onerror = () => rej(q.error);
+        });
+        if (!rec || !rec.blob || this.hasCleanPlate || this.cleanCaptureActive) return;
+        if (Math.abs(rec.w / rec.h - this.fullW / this.fullH) > 0.02) return; // different camera shape
+        const bmp = await createImageBitmap(rec.blob);
+        this.cleanPlateCtx.drawImage(bmp, 0, 0, this.fullW, this.fullH);
+        bmp.close();
+        this.hasCleanPlate = true;
+        this.autoCleanDone = true;
+        this.plateFromStorage = true;
+      } catch (_) {}
+    }
+
+    /**
+     * Does the saved plate still describe the room the camera sees now? Compares live pixels well away from the
+     * person. Returns the per-channel brightness offset to apply (auto-exposure drift) or ok=false when the
+     * camera moved / the room changed too much for the plate to be trusted.
+     */
+    _plateRoomCheck(videoEl) {
+      const none = { ok: true, off: [0, 0, 0] };
+      if (!videoEl || !this.mlReady) return none;
+      const { procW, procH, mlMask, n } = this;
+      const a = document.createElement('canvas'); a.width = procW; a.height = procH;
+      const b = document.createElement('canvas'); b.width = procW; b.height = procH;
+      const ac = a.getContext('2d', { willReadFrequently: true });
+      const bc = b.getContext('2d', { willReadFrequently: true });
+      ac.drawImage(videoEl, 0, 0, procW, procH);
+      bc.drawImage(this.cleanPlateCanvas, 0, 0, procW, procH);
+      const live = ac.getImageData(0, 0, procW, procH).data;
+      const plate = bc.getImageData(0, 0, procW, procH).data;
+      const d = [0, 0, 0]; let cnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (mlMask[i] > 0.02) continue;
+        const p = i * 4;
+        d[0] += live[p] - plate[p]; d[1] += live[p + 1] - plate[p + 1]; d[2] += live[p + 2] - plate[p + 2];
+        cnt++;
+      }
+      if (cnt < n * 0.2) return none;
+      const off = [d[0] / cnt, d[1] / cnt, d[2] / cnt];
+      let resid = 0;
+      for (let i = 0; i < n; i++) {
+        if (mlMask[i] > 0.02) continue;
+        const p = i * 4;
+        resid += Math.abs(live[p] - plate[p] - off[0]) + Math.abs(live[p + 1] - plate[p + 1] - off[1]) + Math.abs(live[p + 2] - plate[p + 2] - off[2]);
+      }
+      resid /= cnt * 3;
+      const big = Math.max(Math.abs(off[0]), Math.abs(off[1]), Math.abs(off[2]));
+      return { ok: resid < 22 && big < 70, off, resid };
     }
 
     ensureFullResolution(w, h) {
@@ -124,6 +193,7 @@
       this.cleanFrames = [];
       this.hasCleanPlate = false;
       this.hasInpaint = false;
+      this._loadSavedPlate();
     }
 
     setSegPort(port) {
@@ -137,11 +207,22 @@
           const src = new Float32Array(msg.data);
           this._resampleMlMask(src, msg.width, msg.height);
           this.mlReady = true;
+          this.segFailed = false;
+          this.segErrors = 0;
           this.mlLastReceivedAt = performance.now();
           this.latestHands = Array.isArray(msg.hands) ? msg.hands : [];
           this.handsUpdatedAt = this.mlLastReceivedAt;
+        } else if (msg.type === 'SEG_READY') {
+          this.segFailed = false;
+          this.segErrors = 0;
         } else if (msg.type === 'MASK_EMPTY' || msg.type === 'SEG_ERROR') {
           this.segBusy = false;
+          if (msg.type === 'SEG_ERROR') {
+            // model failed to load (no id) or keeps failing: remember it so the user is told, not silently
+            // downgraded to the rough "assume someone sits in the middle" guess
+            this.segErrors = (this.segErrors || 0) + 1;
+            if (msg.id === undefined || this.segErrors >= 5) this.segFailed = true;
+          }
           if (msg.hands) {
             this.latestHands = msg.hands;
             this.handsUpdatedAt = performance.now();
@@ -244,14 +325,20 @@
       return Math.min(1, this.cleanFrames.length / this.cleanTargetFrames);
     }
 
-    _captureCleanFrameFullRes(videoEl, useMl) {
-      if (useMl) {
-        let fgPixels = 0;
-        for (let i = 0; i < this.n; i++) {
-          if (this.mlMask[i] > 0.22) fgPixels++;
-        }
-        if (fgPixels / this.n > 0.045) return false;
+    _faintPersonFraction() {
+      let faint = 0;
+      for (let i = 0; i < this.n; i++) {
+        if (this.mlMask[i] > 0.05) faint++;
       }
+      return faint / this.n;
+    }
+
+    _captureCleanFrameFullRes(videoEl, useMl) {
+      // Never accept a frame unless a fresh person mask confirms the room is empty; without segmentation
+      // we cannot know, and a plate captured with the person in frame makes Full Vanish show the person.
+      if (!useMl) return false;
+      // Even a faint person signal (a head or shoulder at the frame edge scores low) rejects the frame.
+      if (this._faintPersonFraction() > 0.003) return false;
 
       this.liveFullCtx.drawImage(videoEl, 0, 0, this.fullW, this.fullH);
       const fullImg = this.liveFullCtx.getImageData(0, 0, this.fullW, this.fullH);
@@ -263,6 +350,8 @@
         this.autoCleanDone = true;
         this.cleanFrames = [];
         this.hasCleanPlate = true;
+        this.plateFromStorage = false;
+        this._persistPlate();
         return true;
       }
       return false;
@@ -321,6 +410,36 @@
       const sxScale = procW / fullW;
       const syScale = procH / fullH;
 
+      // A proc cell (8px) next to a person still holds a few person pixels, which would be remembered as "background"
+      // and later show up as skin-coloured blocks in the vanished picture. Only harvest cells whose whole 5x5-cell
+      // neighbourhood is clear (two cells = 16px safety margin around the person).
+      const pN = procW * procH;
+      let clear = new Uint8Array(pN);
+      for (let i = 0; i < pN; i++) {
+        clear[i] = (mlReady
+          ? (mask[i] === 0 && mlMask[i] < 0.06 && bgConfidence[i] > 0.2)
+          : (mask[i] === 0 && !this.everMoved[i] && bgConfidence[i] > 0.25)) ? 1 : 0;
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        const er = new Uint8Array(pN);
+        for (let yy = 0; yy < procH; yy++) {
+          for (let xx = 0; xx < procW; xx++) {
+            const i = yy * procW + xx;
+            if (!clear[i]) continue;
+            let ok = 1;
+            for (let dy = -1; dy <= 1 && ok; dy++) {
+              const y2 = yy + dy; if (y2 < 0 || y2 >= procH) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const x2 = xx + dx; if (x2 < 0 || x2 >= procW) continue;
+                if (!clear[y2 * procW + x2]) { ok = 0; break; }
+              }
+            }
+            er[i] = ok;
+          }
+        }
+        clear = er;
+      }
+
       for (let y = 0; y < fullH; y++) {
         const py = Math.min(procH - 1, (y * syScale) | 0);
         const pRow = py * procW;
@@ -328,12 +447,7 @@
         for (let x = 0; x < fullW; x++) {
           const px = Math.min(procW - 1, (x * sxScale) | 0);
           const pi = pRow + px;
-          // Strictly harvest ONLY confirmed static background (never person or halo)
-          const isClearBg = mlReady
-            ? (mask[pi] === 0 && mlMask[pi] < 0.06 && bgConfidence[pi] > 0.2)
-            : (mask[pi] === 0 && !this.everMoved[pi] && bgConfidence[pi] > 0.25);
-
-          if (!isClearBg) continue;
+          if (!clear[pi]) continue;
 
           const fi = fRow + x;
           const p = fi * 4;
@@ -562,9 +676,10 @@
 
       // Auto Clean Plate Capture when room is empty at meeting start
       if (!this.autoCleanDone && !this.cleanCaptureActive && useMl && state === 'normal') {
-        if (mlFgCount / n < 0.04) {
+        // ~1.5s of a completely person-free frame before trusting the room as empty (a head peeking in is not empty)
+        if (this._faintPersonFraction() <= 0.003) {
           this.autoCleanStreak++;
-          if (this.autoCleanStreak >= 4) {
+          if (this.autoCleanStreak >= 45) {
             this.startCleanRoomCapture();
           }
         } else {
@@ -728,11 +843,14 @@
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.25) ? 255 : 0;
+        // without a real plate the fill must also swallow faint hair/ear scores, so take a lower ML threshold
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > (this.hasCleanPlate ? 0.1 : 0.04)) ? 255 : 0;
       }
-      // Keep dilation tight (2px when ML segmentation is active, 4px fallback)
-      // so only the participant silhouette is removed and room background stays untouched.
-      const r = mlReady ? 2 : 4;
+      // Under-removal leaves ghost pieces of the person in the empty room (worse than a slightly larger
+      // patch), so grow generously: 4 proc px with ML (weak hair/face-edge scores), 5 without.
+      // With no real empty-room plate the patch is synthesized, so a wider margin hides hair wisps and soft
+      // edges completely (a smooth wall-coloured patch is invisible; a person's outline is not).
+      const r = this.hasCleanPlate ? (mlReady ? 4 : 5) : 5;
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
@@ -769,11 +887,61 @@
      * 3) For remaining never-seen holes, performs structure-preserving multi-directional
      *    boundary continuation + non-repeating micro-texture transfer (no heavy blur).
      */
+    // True when the saved plate looks like the live frame inside the person mask, i.e. it was captured with
+    // the person in view. An honest empty-room plate differs strongly from the person's pixels.
+    _plateContainsPerson(videoEl) {
+      if (!videoEl || !this.mlReady) return false;
+      const { procW, procH, mlMask, n } = this;
+      const a = document.createElement('canvas'); a.width = procW; a.height = procH;
+      const b = document.createElement('canvas'); b.width = procW; b.height = procH;
+      const ac = a.getContext('2d', { willReadFrequently: true });
+      const bc = b.getContext('2d', { willReadFrequently: true });
+      ac.drawImage(videoEl, 0, 0, procW, procH);
+      bc.drawImage(this.cleanPlateCanvas, 0, 0, procW, procH);
+      const live = ac.getImageData(0, 0, procW, procH).data;
+      const plate = bc.getImageData(0, 0, procW, procH).data;
+      let sum = 0, cnt = 0;
+      for (let i = 0; i < n; i++) {
+        if (mlMask[i] < 0.6) continue;
+        const p = i * 4;
+        sum += Math.abs(live[p] - plate[p]) + Math.abs(live[p + 1] - plate[p + 1]) + Math.abs(live[p + 2] - plate[p + 2]);
+        cnt++;
+      }
+      if (cnt < n * 0.02) return false; // no person visible: nothing to compare
+      return sum / (cnt * 3) < 14;
+    }
+
     buildEmptyRoom(videoEl) {
+      if (this.hasCleanPlate && this._plateContainsPerson(videoEl)) {
+        // Discard the contaminated plate and the atlas seeded from it; rebuild from pixels outside the person.
+        this.hasCleanPlate = false;
+        this.autoCleanDone = false;
+        this.fullAtlasInit.fill(0);
+        this.bgConfidence.fill(0);
+        this.plateRejected = true;
+      }
       if (this.hasCleanPlate) {
-        this.bgCtx.drawImage(this.cleanPlateCanvas, 0, 0, this.fullW, this.fullH);
-        this.hasInpaint = true;
-        return;
+        const chk = this._plateRoomCheck(videoEl);
+        if (chk.ok) {
+          this.bgCtx.drawImage(this.cleanPlateCanvas, 0, 0, this.fullW, this.fullH);
+          const [or, og, ob] = chk.off;
+          if (Math.abs(or) > 2 || Math.abs(og) > 2 || Math.abs(ob) > 2) {
+            // match today's exposure so the plate area doesn't read as a different-brightness patch
+            const im = this.bgCtx.getImageData(0, 0, this.fullW, this.fullH), px = im.data;
+            for (let i = 0; i < px.length; i += 4) {
+              px[i] = Math.max(0, Math.min(255, px[i] + or));
+              px[i + 1] = Math.max(0, Math.min(255, px[i + 1] + og));
+              px[i + 2] = Math.max(0, Math.min(255, px[i + 2] + ob));
+            }
+            this.bgCtx.putImageData(im, 0, 0);
+          }
+          this.hasInpaint = true;
+          return;
+        }
+        // Camera moved or the room changed: the saved photo would show the wrong room. Rebuild instead.
+        this.hasCleanPlate = false;
+        this.autoCleanDone = false;
+        this.plateStale = true;
       }
 
       if (videoEl) {
@@ -793,11 +961,35 @@
       const outImg = bgCtx.createImageData(fullW, fullH);
       const out = outImg.data;
       const known = new Uint8Array(fullN);
+      const bandA = new Uint8Array(fullN); // 0..255 feather weight toward the synthesized fill along the seam
 
       const sxScale = procW / fullW;
       const syScale = procH / fullH;
 
-      // Step 1: Copy original crisp pixels wherever available (bilinear mask check = zero stair-steps)
+      // Smooth the proc-res mask (two 3x3 box blurs) and cut at a mid level: the live/fill seam then follows a
+      // smooth contour instead of 8px-wide proc-cell steps (the visible staircase silhouette).
+      let rmS = new Float32Array(procW * procH);
+      for (let i = 0; i < rmS.length; i++) rmS[i] = removeMask[i] ? 1 : 0;
+      for (let pass = 0; pass < 5; pass++) {
+        const tmpB = new Float32Array(rmS.length);
+        for (let yy = 0; yy < procH; yy++) {
+          for (let xx = 0; xx < procW; xx++) {
+            let sum = 0, cnt = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              const y2 = yy + dy; if (y2 < 0 || y2 >= procH) continue;
+              for (let dx = -1; dx <= 1; dx++) {
+                const x2 = xx + dx; if (x2 < 0 || x2 >= procW) continue;
+                sum += rmS[y2 * procW + x2]; cnt++;
+              }
+            }
+            tmpB[yy * procW + xx] = sum / cnt;
+          }
+        }
+        rmS = tmpB;
+      }
+
+      // Step 1: Copy original crisp pixels wherever available (smoothed bilinear mask = no stair-steps)
+      let cbT = 0;
       for (let y = 0; y < fullH; y++) {
         const gy = Math.max(0, Math.min(procH - 1.001, y * syScale));
         const y0 = gy | 0;
@@ -812,27 +1004,31 @@
           const x1 = Math.min(procW - 1, x0 + 1);
           const wx = gx - x0;
           const rmVal =
-            removeMask[y0 * procW + x0] * (1 - wx) * (1 - wy) +
-            removeMask[y0 * procW + x1] * wx * (1 - wy) +
-            removeMask[y1 * procW + x0] * (1 - wx) * wy +
-            removeMask[y1 * procW + x1] * wx * wy;
+            rmS[y0 * procW + x0] * (1 - wx) * (1 - wy) +
+            rmS[y0 * procW + x1] * wx * (1 - wy) +
+            rmS[y1 * procW + x0] * (1 - wx) * wy +
+            rmS[y1 * procW + x1] * wx * wy;
           const px = Math.min(procW - 1, Math.round(gx));
           const pi = pRow + px;
           const fi = fRow + x;
           const p = fi * 4;
 
-          if (rmVal === 0) {
+          if (rmVal < 0.9) {
+            if (rmVal > 0.02) { const t = Math.min(1, (rmVal - 0.02) / 0.88); bandA[fi] = Math.round(t * t * (3 - 2 * t) * 255); } // smoothstep feather hides the seam
             out[p] = liveData[p];
             out[p + 1] = liveData[p + 1];
             out[p + 2] = liveData[p + 2];
             out[p + 3] = 255;
             known[fi] = 1;
-          } else if (fullAtlasInit[fi]) {
+          } else if (fullAtlasInit[fi] && (cbT = (bgConfidence[y0 * procW + x0] * (1 - wx) * (1 - wy) + bgConfidence[y0 * procW + x1] * wx * (1 - wy) + bgConfidence[y1 * procW + x0] * (1 - wx) * wy + bgConfidence[y1 * procW + x1] * wx * wy - 0.55) / 0.3) > 0) {
+            // remembered background is only trusted when well observed; otherwise it carries hair/shadow specks.
+            // Trust ramps up smoothly (bilinear confidence) so the atlas/fill border is a soft blend, not 8px stair-steps.
             out[p] = atlas[p];
             out[p + 1] = atlas[p + 1];
             out[p + 2] = atlas[p + 2];
             out[p + 3] = 255;
             known[fi] = 1;
+            if (cbT < 1) { const t = cbT * cbT * (3 - 2 * cbT); bandA[fi] = Math.max(bandA[fi], Math.round((1 - t) * 255)); }
           } else {
             out[p + 3] = 255;
             known[fi] = 0;
@@ -894,8 +1090,8 @@
         }
       }
 
-      // 36 fast Gauss-Seidel 2D Laplace passes for seamless multi-directional continuity
-      for (let iter = 0; iter < 36; iter++) {
+      // 150 fast Gauss-Seidel 2D Laplace passes for seamless multi-directional continuity
+      for (let iter = 0; iter < 150; iter++) {  // a wide hole needs many passes to converge to the surrounding wall colour
         for (let py = 0; py < procH; py++) {
           const row = py * procW;
           for (let px = 0; px < procW; px++) {
@@ -924,7 +1120,7 @@
         const fRow = y * fullW;
         for (let x = 0; x < fullW; x++) {
           const fi = fRow + x;
-          if (known[fi]) continue;
+          if (known[fi] && !bandA[fi]) continue;
           const gx = Math.max(0, Math.min(procW - 1.001, x * sxScale));
           const x0 = gx | 0;
           const x1 = Math.min(procW - 1, x0 + 1);
@@ -943,12 +1139,14 @@
           const r = pR[i00] * w00 + pR[i10] * w10 + pR[i01] * w01 + pR[i11] * w11;
           const g = pG[i00] * w00 + pG[i10] * w10 + pG[i01] * w01 + pG[i11] * w11;
           const b = pB[i00] * w00 + pB[i10] * w10 + pB[i01] * w01 + pB[i11] * w11;
-          const grain = (((x * 73856093) ^ (y * 19349663)) & 3) - 1.5;
-
+          // Per-pixel sensor-style grain only (no copied structure: copied patches show up as tiles of curtain/window).
+          const h1 = ((x * 73856093) ^ (y * 19349663)) & 15, h2 = ((x * 83492791) ^ (y * 2654435761)) & 15;
+          const dR = (h1 + h2 - 15) * 0.55, dG = dR, dB = dR;
           const p = fi * 4;
-          out[p] = Math.max(0, Math.min(255, r + grain));
-          out[p + 1] = Math.max(0, Math.min(255, g + grain));
-          out[p + 2] = Math.max(0, Math.min(255, b + grain));
+          const wA = known[fi] ? bandA[fi] / 255 : 1; // seam pixels are live pixels faded into the fill
+          out[p] = Math.max(0, Math.min(255, out[p] * (1 - wA) + (r + dR) * wA));
+          out[p + 1] = Math.max(0, Math.min(255, out[p + 1] * (1 - wA) + (g + dG) * wA));
+          out[p + 2] = Math.max(0, Math.min(255, out[p + 2] * (1 - wA) + (b + dB) * wA));
           out[p + 3] = 255;
         }
       }
@@ -1027,69 +1225,41 @@
       targetCtx.imageSmoothingQuality = 'high';
       // Keep empty room rock-steady (no optical-flow jitter/jumping)
       targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
+      // A real camera shimmers with sensor noise every frame; a perfectly still picture is a giveaway.
+      if (!this._grain) {
+        const g = document.createElement('canvas'); g.width = g.height = 256;
+        const gc = g.getContext('2d'), gi = gc.createImageData(256, 256);
+        for (let i = 0; i < gi.data.length; i += 4) {
+          const v = 128 + (Math.random() + Math.random() - 1) * 46;
+          gi.data[i] = gi.data[i + 1] = gi.data[i + 2] = v; gi.data[i + 3] = 255;
+        }
+        gc.putImageData(gi, 0, 0);
+        this._grain = g;
+        this._grainPat = targetCtx.createPattern(g, 'repeat');
+      }
+      if (this._grainPat) {
+        targetCtx.globalCompositeOperation = 'overlay';
+        targetCtx.globalAlpha = 0.28;
+        targetCtx.translate(-Math.floor(Math.random() * 256), -Math.floor(Math.random() * 256));
+        targetCtx.fillStyle = this._grainPat;
+        targetCtx.fillRect(0, 0, width + 256, height + 256);
+      }
       targetCtx.restore();
     }
 
     /**
-     * Vanishes ONLY the person smartly while keeping the live room background 100% crisp and alive.
+     * FULLY_VANISHED render: ONLY the reconstructed empty-room plate. The live camera frame is never drawn,
+     * so a weak/late segmentation mask can never leak the person. No plate yet -> neutral fill, never the webcam.
      */
-    drawSmartEmptyRoom(targetCtx, videoEl, width, height, frameInfo) {
-      if (!this.mlReady || !videoEl || !frameInfo || !frameInfo.softAlpha) {
-        this.drawEmptyRoom(targetCtx, width, height);
+    drawSmartEmptyRoom(targetCtx, videoEl, width, height) {
+      if (!this.hasInpaint && !this.hasCleanPlate) {
+        targetCtx.save();
+        targetCtx.fillStyle = '#1c1c21';
+        targetCtx.fillRect(0, 0, width, height);
+        targetCtx.restore();
         return;
       }
-      const { procW, procH, mlMask } = this;
-      const alpha = frameInfo.softAlpha;
-
-      // 1. Draw the live room background untouched
-      targetCtx.save();
-      targetCtx.drawImage(videoEl, 0, 0, width, height);
-
-      // 2. Build tight feathered mask covering ONLY the person silhouette (+1px anti-halo)
-      if (!this._smartMaskImg) {
-        this._smartMaskImg = this._smartMaskCtx.createImageData(procW, procH);
-      }
-      const md = this._smartMaskImg.data;
-      for (let y = 0; y < procH; y++) {
-        const row = y * procW;
-        for (let x = 0; x < procW; x++) {
-          const i = row + x;
-          let a = Math.max(alpha[i], mlMask[i] > 0.12 ? mlMask[i] : 0);
-          // 1px soft max-filter to seal hairline fringe without eating background
-          if (a < 0.85) {
-            const nMax = Math.max(
-              x > 0 ? alpha[i - 1] : 0,
-              x < procW - 1 ? alpha[i + 1] : 0,
-              y > 0 ? alpha[i - procW] : 0,
-              y < procH - 1 ? alpha[i + procW] : 0
-            );
-            a = Math.max(a, nMax * 0.85);
-          }
-          const p = i * 4;
-          md[p] = 255;
-          md[p + 1] = 255;
-          md[p + 2] = 255;
-          md[p + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
-        }
-      }
-      this._smartMaskCtx.putImageData(this._smartMaskImg, 0, 0);
-
-      // 3. Extract reconstructed room ONLY inside the person mask and composite over live background
-      if (this._smartPatchCanvas.width !== width || this._smartPatchCanvas.height !== height) {
-        this._smartPatchCanvas.width = width;
-        this._smartPatchCanvas.height = height;
-      }
-      const pctx = this._smartPatchCtx;
-      pctx.clearRect(0, 0, width, height);
-      pctx.imageSmoothingEnabled = true;
-      pctx.imageSmoothingQuality = 'high';
-      pctx.drawImage(this.bgCanvas, 0, 0, width, height);
-      pctx.globalCompositeOperation = 'destination-in';
-      pctx.drawImage(this._smartMaskCanvas, 0, 0, width, height);
-      pctx.globalCompositeOperation = 'source-over';
-
-      targetCtx.drawImage(this._smartPatchCanvas, 0, 0, width, height);
-      targetCtx.restore();
+      this.drawEmptyRoom(targetCtx, width, height);
     }
   }
 

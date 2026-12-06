@@ -3,6 +3,8 @@ const DEFAULT_SETTINGS = {
   sensitivity: 6,
   dustDuration: 2.2,
   poseDuration: 3,
+  cleanRoomDuration: 3,
+  posePart: 'full',
   dustDirection: 'right',
   autoMute: true,
   audioConfirm: true,
@@ -55,6 +57,69 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   }
 });
 
+// ---- User-friendly AI errors: never show raw HTTP codes / provider JSON to the user -------------------------
+function friendlyAiError(label, status, raw) {
+  const r = String(raw || '').toLowerCase();
+  if (status === 401 || status === 403 || /api key not valid|invalid api key|incorrect api key|permission_denied|unauthorized|api_key_invalid/.test(r)) {
+    return `${label} did not accept your API key. Please re-check it in ⚙ Settings.`;
+  }
+  if (status === 429 || /quota|rate.?limit|exhausted|too many requests|resource_exhausted/.test(r)) {
+    if (/insufficient|billing|credit|exceeded your current quota/.test(r)) {
+      return `Your ${label} usage limit or credit has run out. Check your ${label} plan, or switch to another AI in ⚙ Settings.`;
+    }
+    return `${label} is busy right now (free-plan limit reached). Please wait a minute and try again, or switch to another AI in ⚙ Settings.`;
+  }
+  if (status === 404 || /not found|not supported/.test(r)) return `${label} is updating its AI model. Please try again in a moment.`;
+  if (status === 400) return `${label} could not process that request. Try rephrasing your question.`;
+  if (status >= 500) return `${label} is temporarily unavailable. Please try again in a moment.`;
+  if (status === 0 || /failed to fetch|networkerror|network request|load failed/.test(r)) {
+    return `Cannot reach ${label}. Please check your internet connection and try again.`;
+  }
+  return `${label} could not answer right now. Please try again.`;
+}
+
+// Gemini model ids change and the newest ones often have NO free-tier quota (live test: gemini-3.8-flash gave 429
+// while gemini-2.5-flash worked). So ask the API which Flash models exist, keep them ranked, remember the one that
+// actually answered, and move to the next one when a model is out of quota or retired.
+let geminiModelCache = { list: [], working: '', at: 0 };
+const GEMINI_FALLBACKS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+async function getGeminiModels(key, force = false) {
+  const fresh = () => geminiModelCache.list.length && Date.now() - geminiModelCache.at < 6 * 3600 * 1000;
+  if (!force && !fresh()) {
+    try {
+      const { geminiModelState } = await chrome.storage.local.get({ geminiModelState: null });
+      if (geminiModelState && geminiModelState.list && geminiModelState.list.length && Date.now() - geminiModelState.at < 24 * 3600 * 1000) geminiModelCache = geminiModelState;
+    } catch (_) {}
+  }
+  if (force || !fresh()) {
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${encodeURIComponent(key)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const cands = (data.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map((m) => String(m.name || '').replace(/^models\//, ''))
+          .filter((n) => /^gemini-\d+(\.\d+)?-flash(-\d+)?$|^gemini-\d+(\.\d+)?-flash-preview/.test(n) && !/lite|image|tts|live|audio|exp|embed|robot|computer/.test(n))
+          .map((n) => ({ n, v: parseFloat((n.match(/^gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]), stable: !/preview/.test(n) }));
+        cands.sort((a, b) => (b.stable - a.stable) || (b.v - a.v) || a.n.length - b.n.length);
+        const list = cands.map((c) => c.n).slice(0, 6);
+        if (list.length) {
+          geminiModelCache = { list, working: geminiModelCache.working || '', at: Date.now() };
+          chrome.storage.local.set({ geminiModelState: geminiModelCache }).catch(() => {});
+        }
+      }
+    } catch (_) {}
+  }
+  const ordered = [geminiModelCache.working, ...geminiModelCache.list, ...GEMINI_FALLBACKS].filter(Boolean);
+  return [...new Set(ordered)];
+}
+function rememberGeminiWorking(id) {
+  geminiModelCache.working = id;
+  geminiModelCache.at = geminiModelCache.at || Date.now();
+  chrome.storage.local.set({ geminiModelState: geminiModelCache }).catch(() => {});
+}
+async function getGeminiModel(key) { return (await getGeminiModels(key))[0]; }
+
 function validateBearerKey(url, rawKey, label, sendResponse) {
   const key = (rawKey || '').trim();
   if (!key) {
@@ -67,10 +132,10 @@ function validateBearerKey(url, rawKey, label, sendResponse) {
         sendResponse({ ok: true });
       } else {
         const body = await res.json().catch(() => ({}));
-        sendResponse({ ok: false, error: (body.error && body.error.message) || `HTTP ${res.status}` });
+        sendResponse({ ok: false, error: friendlyAiError(label, res.status, body.error && body.error.message) });
       }
     })
-    .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    .catch((err) => sendResponse({ ok: false, error: friendlyAiError(label, 0, String(err)) }));
   return true;
 }
 
@@ -98,8 +163,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
         if (gKey) {
           try {
+            const gModel = await getGeminiModel(gKey);
             const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(gKey)}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(gKey)}`,
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -176,10 +242,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (res.ok) sendResponse({ ok: true });
         else {
           const body = await res.json().catch(() => ({}));
-          sendResponse({ ok: false, error: (body.error && body.error.message) || `HTTP ${res.status}` });
+          sendResponse({ ok: false, error: friendlyAiError('Gemini', res.status, body.error && body.error.message) });
         }
       })
-      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      .catch((err) => sendResponse({ ok: false, error: friendlyAiError('Gemini', 0, String(err)) }));
     return true;
   }
 });
@@ -187,6 +253,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 // Ultra-fast streaming AI answers over Extension Port with free-tier rate-limit retry & multi-provider fallback
 const providerCooldownUntil = { gemini: 0, openai_api: 0, grok: 0 };
 const lastAutoCallAt = { gemini: 0, openai_api: 0, grok: 0 };
+
+const AI_LABEL = { gemini: 'Gemini', openai_api: 'OpenAI', grok: 'Grok' };
 
 function getRetryDelayMs(res, fallbackMs = 1600) {
   const ra = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
@@ -296,7 +364,7 @@ chrome.runtime.onConnect.addListener((port) => {
     async function tryProviderStream(provider, activeKey) {
       const now = Date.now();
       if (msg.auto && providerCooldownUntil[provider] > now) {
-        return { retryable: true, error: `${provider} cooling down from rate limit` };
+        return { retryable: true, error: friendlyAiError(AI_LABEL[provider], 429, 'rate limit') };
       }
       const minGap = provider === 'openai_api' ? 21000 : 4500;
       if (msg.auto && now - lastAutoCallAt[provider] < minGap) {
@@ -317,30 +385,43 @@ chrome.runtime.onConnect.addListener((port) => {
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: screenBase64 } });
         }
         contents.push({ role: 'user', parts });
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(activeKey)}`,
-          {
-            method: 'POST',
-            signal: activeController.signal,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents,
-              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 650 : isScreen ? 460 : isCoach ? 440 : 340 },
-            }),
-          }
-        );
+        const callGemini = (model) =>
+          fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(activeKey)}`,
+            {
+              method: 'POST',
+              signal: activeController.signal,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents,
+                generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 650 : isScreen ? 460 : isCoach ? 440 : 340 },
+              }),
+            }
+          );
+        // try the remembered/best model first; a model that is out of quota (429) or retired (404) hands over to the next
+        const models = await getGeminiModels(activeKey);
+        let res = null, usedModel = '';
+        for (const m of models.slice(0, 5)) {
+          usedModel = m;
+          res = await callGemini(m);
+          if (res.ok || (res.status !== 429 && res.status !== 404)) break;
+        }
+        if (res && res.ok) rememberGeminiWorking(usedModel);
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
-          const rawMsg = (errBody.error && errBody.error.message) || `Gemini HTTP ${res.status}`;
-          if (res.status === 429 || res.status === 503) {
-            providerCooldownUntil.gemini = Date.now() + 15000;
-            return { retryable: true, status: res.status, delayMs: getRetryDelayMs(res), error: `Gemini rate limit (${res.status}).` };
-          }
-          return { retryable: res.status >= 500 || res.status === 404, error: rawMsg };
+          const rawMsg = (errBody.error && errBody.error.message) || '';
+          if (res.status === 429 || res.status === 503) providerCooldownUntil.gemini = Date.now() + 15000;
+          return {
+            retryable: res.status === 429 || res.status >= 500 || res.status === 404,
+            status: res.status,
+            delayMs: getRetryDelayMs(res),
+            error: friendlyAiError('Gemini', res.status, rawMsg),
+          };
         }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buf = '';
+        let produced = false, blocked = false;
         while (true) {
           const { value, done } = await reader.read();
           if (done) break;
@@ -352,10 +433,20 @@ chrome.runtime.onConnect.addListener((port) => {
             if (!trimmed.startsWith('data:')) continue;
             try {
               const obj = JSON.parse(trimmed.slice(5).trim());
-              const txt = obj.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (txt) port.postMessage({ type: 'DELTA', text: txt });
+              if (obj.promptFeedback && obj.promptFeedback.blockReason) blocked = true;
+              const parts = obj.candidates?.[0]?.content?.parts || [];
+              const txt = parts.map((x) => x.text || '').join('');
+              if (txt) { produced = true; port.postMessage({ type: 'DELTA', text: txt }); }
             } catch (_) {}
           }
+        }
+        if (!produced) {
+          return {
+            retryable: false,
+            error: blocked
+              ? 'Gemini could not answer that question. Please try rephrasing it.'
+              : 'Gemini returned an empty answer. Please try again.',
+          };
         }
         port.postMessage({ type: 'DONE' });
         return { ok: true };
@@ -403,18 +494,14 @@ chrome.runtime.onConnect.addListener((port) => {
 
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
-        const rawMsg = (errBody.error && errBody.error.message) || `${providerLabel} HTTP ${res.status}`;
-          if (res.status === 429 || res.status === 503) {
-            providerCooldownUntil[provider] = Date.now() + 22000;
-            return {
-              retryable: true,
-              status: res.status,
-              delayMs: getRetryDelayMs(res),
-              error: `${providerLabel} rate limit reached.`,
-            };
-          }
-        const friendly = res.status === 401 ? `Invalid ${providerLabel} API key. Check your key in Settings.` : rawMsg;
-        return { retryable: false, error: friendly };
+        const rawMsg = (errBody.error && errBody.error.message) || '';
+        if (res.status === 429 || res.status === 503) providerCooldownUntil[provider] = Date.now() + 22000;
+        return {
+          retryable: res.status === 429 || res.status >= 500,
+          status: res.status,
+          delayMs: getRetryDelayMs(res),
+          error: friendlyAiError(providerLabel, res.status, rawMsg),
+        };
       }
 
       const reader = res.body.getReader();
@@ -445,26 +532,38 @@ chrome.runtime.onConnect.addListener((port) => {
       return { ok: true };
     }
 
-    let lastError = 'AI request failed.';
+    // Try each configured provider in turn. A failure (even a network one) moves on to the next provider; the
+    // user only ever sees plain-language sentences, never HTTP codes or raw provider JSON.
+    const failures = [];
     try {
       for (const { provider, key } of candidates) {
-        let attempt = await tryProviderStream(provider, key);
+        const run = async () => {
+          try {
+            return await tryProviderStream(provider, key);
+          } catch (err) {
+            if (err && err.name === 'AbortError') throw err;
+            return { retryable: true, error: friendlyAiError(AI_LABEL[provider], 0, String(err)) };
+          }
+        };
+        let attempt = await run();
         if (attempt.ok) return;
-        lastError = attempt.error || lastError;
+        let why = attempt.error || friendlyAiError(AI_LABEL[provider], -1, '');
         if (attempt.retryable && (!msg.auto || candidates.length === 1)) {
           await new Promise((r) => setTimeout(r, attempt.delayMs || 1500));
-          attempt = await tryProviderStream(provider, key);
+          attempt = await run();
           if (attempt.ok) return;
-          lastError = attempt.error || lastError;
+          why = attempt.error || why;
         }
+        failures.push(why);
       }
+      const uniq = Array.from(new Set(failures));
       port.postMessage({
         type: 'ERROR',
-        error: `${lastError} Try again in a few seconds or add a backup key in ⚙ Settings.`,
+        error: uniq.length ? uniq.join(' ') : 'The AI could not answer right now. Please try again.',
       });
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      port.postMessage({ type: 'ERROR', error: String(err) });
+      port.postMessage({ type: 'ERROR', error: 'The AI could not answer right now. Please try again.' });
     }
   });
 });

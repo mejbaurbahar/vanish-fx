@@ -1,0 +1,105 @@
+<!doctype html><meta charset="utf-8"><title>Full Vanish leak test</title>
+<pre id="out">running…</pre>
+<script src="../src/engine/background-model.js"></script>
+<script>
+// Asserts FULLY_VANISHED output never contains a pixel of the live camera frame ("person" = pure red).
+const W = 160, H = 120, res = [];
+const solid = (c) => { const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, W, H); return k; };
+const leaks = (ctx) => { const d = ctx.getImageData(0, 0, W, H).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60) n++; return n; };
+const check = (name, ok, extra = '') => res.push((ok ? 'PASS ' : 'FAIL ') + name + ' ' + extra);
+
+const bm = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+const person = solid('#ff0000');           // stands in for the webcam frame containing the person
+const out = solid('#000').getContext('2d');
+const weakMask = { softAlpha: new Float32Array(W * H), procW: W, procH: H };  // segmentation found NOTHING
+
+// 1) plate available, segmentation completely failed -> still no person pixels
+bm.bgCtx.fillStyle = '#00ff00'; bm.bgCtx.fillRect(0, 0, bm.fullW, bm.fullH);
+bm.hasInpaint = true; bm.mlReady = true;
+bm.drawSmartEmptyRoom(out, person, W, H, weakMask);
+check('plate shown, zero red leak with empty mask', leaks(out) === 0, 'leaked=' + leaks(out));
+const c = out.getImageData(W / 2, H / 2, 1, 1).data;
+check('output is the plate (green)', c[1] > 200 && c[0] < 40, `rgb=${c[0]},${c[1]},${c[2]}`);
+
+// 2) no plate at all -> neutral fallback, never the webcam
+const bm2 = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+const out2 = solid('#000').getContext('2d');
+bm2.drawSmartEmptyRoom(out2, person, W, H, weakMask);
+check('no plate -> neutral fallback, zero red leak', leaks(out2) === 0, 'leaked=' + leaks(out2));
+
+// 3) plate that CONTAINS the person (same pixels as live inside the mask) must be discarded
+const mkBm = (plateColor) => {
+  const m = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+  m.mlReady = true; m.mlMask.fill(1);
+  m.cleanPlateCtx.fillStyle = plateColor; m.cleanPlateCtx.fillRect(0, 0, m.fullW, m.fullH);
+  m.hasCleanPlate = true;
+  return m;
+};
+const dirty = mkBm('#ff0000'); dirty.buildEmptyRoom(person);
+check('plate containing the person is rejected', dirty.hasCleanPlate === false && dirty.plateRejected === true);
+const clean = mkBm('#00ff00'); clean.buildEmptyRoom(person);
+check('honest empty-room plate is kept', clean.hasCleanPlate === true && !clean.plateRejected);
+
+// 4) NO plate: person (red block) on a green room. Rebuilt room must contain zero person pixels, edge to edge.
+const room = document.createElement('canvas'); room.width = W; room.height = H;
+const rc = room.getContext('2d'); rc.fillStyle = '#00aa00'; rc.fillRect(0, 0, W, H);
+rc.fillStyle = '#ff0000'; rc.fillRect(60, 30, 40, 70);                       // person
+const bm4 = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+bm4.mlReady = true; bm4.mlLastReceivedAt = performance.now();
+for (let y = 30; y < 100; y++) for (let x = 60; x < 100; x++) bm4.mlMask[y * W + x] = 1;   // segmentation = the block
+bm4.buildEmptyRoom(room);
+const out4 = solid('#000').getContext('2d'); bm4.drawEmptyRoom(out4, W, H);
+check('no plate: rebuilt room has zero person pixels', leaks(out4) === 0, 'leaked=' + leaks(out4));
+const c4 = out4.getImageData(80, 65, 1, 1).data;
+check('no plate: person area filled with room colour (green-ish)', c4[1] > c4[0] + 40, `rgb=${c4[0]},${c4[1]},${c4[2]}`);
+
+// 5) a faint person signal (head peeking in at the edge, low ML confidence) must block plate capture
+const bm5 = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+bm5.mlReady = true; bm5.mlLastReceivedAt = performance.now();
+for (let y = 100; y < 120; y++) for (let x = 100; x < 140; x++) bm5.mlMask[y * W + x] = 0.12;   // ~4% faint blob in a corner
+bm5.cleanCaptureActive = true;
+const got5 = bm5._captureCleanFrameFullRes(room, true);
+check('faint edge person blocks clean-plate capture', got5 === false && bm5.cleanFrames.length === 0 && !bm5.hasCleanPlate);
+const bm6 = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+bm6.mlReady = true; bm6.mlLastReceivedAt = performance.now(); bm6.cleanCaptureActive = true;
+bm6._captureCleanFrameFullRes(solid('#00aa00'), true);
+check('truly empty frame is still accepted', bm6.cleanFrames.length === 1);
+
+
+// 7) saved plate vs today's room: exposure drift is corrected, a moved camera / different room is rejected
+const mkRoom = (col) => { const m = new window.__SNAP_VANISH__.BackgroundModel(W, H); m.mlReady = true; m.mlLastReceivedAt = performance.now();
+  m.cleanPlateCtx.fillStyle = col; m.cleanPlateCtx.fillRect(0, 0, m.fullW, m.fullH); m.hasCleanPlate = true; return m; };
+const live = solid('rgb(120,120,120)');
+const dim = mkRoom('rgb(90,90,90)'); dim.buildEmptyRoom(live);
+const cdim = dim.bgCtx.getImageData(10, 10, 1, 1).data;
+check('plate darker than today is brightened to match (no brightness patch)', dim.hasCleanPlate && Math.abs(cdim[0] - 120) <= 3, 'rgb=' + cdim[0]);
+const other = mkRoom('rgb(250,30,30)'); other.buildEmptyRoom(live);
+check('plate of a different room/camera position is NOT used', other.hasCleanPlate === false && other.plateStale === true);
+const noise = mkRoom('rgb(120,120,120)'); noise.buildEmptyRoom(live);
+check('matching plate is used unchanged', noise.hasCleanPlate === true && noise.hasInpaint === true);
+
+// 8) vanished picture is not a frozen still: consecutive frames differ by grain
+const g = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+g.bgCtx.fillStyle = 'rgb(120,120,120)'; g.bgCtx.fillRect(0, 0, g.fullW, g.fullH); g.hasInpaint = true;
+const f1 = solid('#000').getContext('2d'), f2 = solid('#000').getContext('2d');
+g.drawEmptyRoom(f1, W, H); g.drawEmptyRoom(f2, W, H);
+const A = f1.getImageData(0, 0, W, H).data, B = f2.getImageData(0, 0, W, H).data;
+let dsum = 0, mean = 0; for (let i = 0; i < A.length; i += 4) { dsum += Math.abs(A[i] - B[i]); mean += A[i]; }
+dsum /= A.length / 4; mean /= A.length / 4;
+check('vanished frames shimmer with sensor grain (not a frozen image)', dsum > 1.2 && dsum < 14, 'frame-to-frame diff=' + dsum.toFixed(2));
+check('grain does not shift overall brightness', Math.abs(mean - 120) < 4, 'mean=' + mean.toFixed(1));
+
+// 9) person pixels that spill one cell outside the (coarse) mask must not be remembered as background
+const hv = new window.__SNAP_VANISH__.BackgroundModel(W, H);
+hv.mlReady = true; hv.mlLastReceivedAt = performance.now(); hv.bgConfidence.fill(1);
+const hvRoom = document.createElement('canvas'); hvRoom.width = W; hvRoom.height = H;
+const hc = hvRoom.getContext('2d'); hc.fillStyle = '#00aa00'; hc.fillRect(0, 0, W, H);
+hc.fillStyle = '#ff0000'; hc.fillRect(58, 28, 44, 74);                         // person spills 2px (under one 8px cell) past the mask on every side
+for (let y = 30; y < 100; y++) for (let x = 60; x < 100; x++) { hv.mlMask[y * W + x] = 1; hv.mask[y * W + x] = 255; }
+hv._harvestFullResAtlas(hvRoom);
+const ad = hv.fullAtlasData.data; let redAtlas = 0;
+for (let i = 0; i < hv.fullN; i++) if (hv.fullAtlasInit[i] && ad[i * 4] > 200 && ad[i * 4 + 1] < 80) redAtlas++;
+check('atlas never stores person pixels that spill past the mask edge', redAtlas === 0, 'red atlas px=' + redAtlas);
+
+document.getElementById('out').textContent = res.join('\n') + '\n' + (res.some(r => r.startsWith('FAIL')) ? 'RESULT: FAIL' : 'RESULT: ALL PASS');
+</script>

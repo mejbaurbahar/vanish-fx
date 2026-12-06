@@ -162,6 +162,16 @@
           object-fit: cover;
         }
         .dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #0b0b12; background: #cbd5e1; flex-shrink: 0; }
+        #hudHandText { display: inline-block; min-width: 64px; white-space: nowrap; }
+        #hudStatus { display: inline-block; min-width: 68px; text-align: left; white-space: nowrap; }
+        .notice { max-width: 380px; margin: 0 auto 6px; padding: 7px 11px; border-radius: 12px; background: #1f2937; color: #fff; border: 1px solid #f59e0b; font-size: 11.5px; font-weight: 600; line-height: 1.4; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+        .pose-help { background: #0f172a !important; border: 1px solid #3b5bdb; border-radius: 10px; padding: 8px 10px; margin: 2px 0 6px; color: #f8fafc !important; }
+        .pose-help * { color: #f8fafc !important; text-shadow: none !important; }
+        .pose-help .pose-help-title, .pose-help b { color: #d9ff4e !important; font-weight: 800; }
+        .pose-help-title { font-size: 11.5px; margin-bottom: 4px; }
+        .pose-help ol { margin: 0 0 6px 16px; padding: 0; font-size: 11px; line-height: 1.5; }
+        .pose-help li { opacity: 1 !important; }
+        .pose-hint { font-size: 11px; font-weight: 700; background: #1e293b !important; border-radius: 7px; padding: 5px 8px; min-height: 28px; }
         .dot.active { background: #d9ff4e; }
         .dot.vanished { background: #ec4899; }
         .dot.looping { background: #1d4ed8; }
@@ -347,7 +357,7 @@
         .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: linear-gradient(135deg, rgba(15, 23, 42, 0.64), rgba(30, 41, 59, 0.72));
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.92));
           color: #f8fafc;
           backdrop-filter: blur(36px) saturate(195%);
           -webkit-backdrop-filter: blur(36px) saturate(195%);
@@ -368,7 +378,7 @@
           color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: linear-gradient(160deg, rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.74));
+          background: linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.94));
           color: #f8fafc;
           text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
           backdrop-filter: blur(40px) saturate(200%);
@@ -393,7 +403,7 @@
         .glass-ui .copilot-card .tx-pane,
         .glass-ui .copilot-card .ai-pane,
         .glass-ui .copilot-card .att-wrap {
-          background: rgba(15, 23, 42, 0.42);
+          background: rgba(2, 6, 23, 0.45);
           border: 1px solid rgba(255, 255, 255, 0.24);
           backdrop-filter: blur(18px);
           box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
@@ -422,6 +432,10 @@
         .glass-ui .copilot-card select option { background: #0f172a; color: #f8fafc; }
         .glass-ui .copilot-card input::placeholder { color: #cbd5e1; }
         .glass-ui .copilot-card .badge { background: rgba(255, 255, 255, 0.16); color: #f8fafc; border-color: rgba(255, 255, 255, 0.28); }
+        .glass-ui .copilot-card .badge:not(.ok) { background: #422006; color: #fde68a; border-color: #f59e0b; font-weight: 800; }
+        .glass-ui .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
+        .glass-ui .copilot-card .lbl { text-shadow: none; font-weight: 800; }
+        .glass-ui .copilot-card, .glass-ui .copilot-card * { text-shadow: none; }
         .glass-ui .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
         .glass-ui .copilot-card .key-btn { background: #d9ff4e; color: #0b0b12; }
         .feat-card {
@@ -480,7 +494,7 @@
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
           <div class="copilot-head" id="copilotDragHead" title="Drag Vanish FX Hub">
-            <span>🤖 VANISH HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
+            <span>🤖 VANISH FX <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
             <div class="hub-tabs">
               <button type="button" class="hub-tab active" data-hubtab="cam">🫰 Camera &amp; FX</button>
               <button type="button" class="hub-tab" data-hubtab="ai">🧠 Live AI</button>
@@ -551,7 +565,7 @@
               <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">
                 Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span>
                 <button type="button" class="btn btn-snap" id="hudSnapBtn" style="padding:3px 9px;font-size:10px;">🫰 <span>Snap</span></button>
-                <button type="button" class="btn btn-pose" id="hudPoseBtn" style="padding:3px 9px;font-size:10px;">∞ <span>Pose</span></button>
+                <button type="button" class="btn btn-pose" id="hudPoseBtn" title="Record a few natural seconds that replay while you step away. Press again to stop." style="padding:3px 9px;font-size:10px;">∞ <span>Pose</span></button>
               </div>
               <div class="sensors" style="padding:4px 8px;gap:8px;flex:1;max-width:220px;margin:0 8px;">
                 <div class="sensor-item">
@@ -574,21 +588,21 @@
                 <span class="sub-title">Trigger &amp; Action</span>
               </div>
               <div class="mode-grid" id="hudTriggerGrid">
-                <button type="button" class="mode-card active" data-mode="snap">🫰<span>Snap</span></button>
-                <button type="button" class="mode-card" data-mode="sound">👏<span>Clap</span></button>
-                <button type="button" class="mode-card" data-mode="wave">👋<span>Wave</span></button>
-                <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual</span></button>
+                <button type="button" class="mode-card active" data-mode="snap">🫰<span>Finger Snap</span></button>
+                <button type="button" class="mode-card" data-mode="sound">👏<span>Clap / Sound</span></button>
+                <button type="button" class="mode-card" data-mode="wave">👋<span>Hand Wave</span></button>
+                <button type="button" class="mode-card" data-mode="manual">⌨️<span>Manual / Hotkey</span></button>
               </div>
               <div class="row2">
                 <div class="field">
-                  <span class="lbl">When Triggered</span>
+                  <span class="lbl" title="What your snap / clap / wave / hotkey does">Snap / hotkey does</span>
                   <select id="hudAction">
-                    <option value="vanish">Hide Me (Empty Room)</option>
-                    <option value="loop">Loop My Pose (AFK)</option>
+                    <option value="vanish">Vanish (Empty Room)</option>
+                    <option value="loop">Start / stop Pose (AFK)</option>
                   </select>
                 </div>
                 <div class="field">
-                  <span class="lbl">Dust Direction</span>
+                  <span class="lbl">Dust direction</span>
                   <div class="dirs" id="hudDirs">
                     <button type="button" class="dir active" data-dir="right">R</button>
                     <button type="button" class="dir" data-dir="left">L</button>
@@ -599,31 +613,40 @@
               </div>
               <div class="row2">
                 <div class="field">
-                  <span class="lbl"><span>Sensitivity</span><b id="hudSensVal">6</b></span>
+                  <span class="lbl"><span>Trigger sensitivity</span><b id="hudSensVal">6</b></span>
                   <input type="range" id="hudSens" min="1" max="10" step="1" value="6" />
                 </div>
                 <div class="field">
-                  <span class="lbl"><span>Disappear</span><b id="hudDurVal">2.2s</b></span>
+                  <span class="lbl"><span>Disappear speed</span><b id="hudDurVal">2.2s</b></span>
                   <input type="range" id="hudDur" min="1.0" max="4.0" step="0.2" value="2.2" />
                 </div>
               </div>
+              <div class="pose-help">
+                <div class="pose-help-title">∞ Pose · look present while you step away</div>
+                <ol>
+                  <li>Press <b>POSE</b> (top bar) to record</li>
+                  <li>Sit naturally, look at the camera for <b id="hudPoseHelpSecs">3</b>s</li>
+                  <li>When it says <b>Pose on</b>, you can step away</li>
+                  <li>Press <b>STOP</b> to come back smoothly</li>
+                </ol>
+                <div class="pose-hint" id="hudPoseHint">Press POSE, then sit naturally for 3s.</div>
+              </div>
               <div class="row2">
                 <div class="field">
-                  <span class="lbl"><span>Pose Time</span><b id="hudPoseDurVal">3s</b></span>
+                  <span class="lbl" title="How many seconds of you sitting naturally get recorded and replayed"><span>Recording length</span><b id="hudPoseDurVal">3s</b></span>
                   <input type="range" id="hudPoseDur" min="3" max="10" step="1" value="3" />
                 </div>
                 <div class="field">
-                  <span class="lbl">Pose Region</span>
+                  <span class="lbl" title="Which part of the picture is replayed">What to loop</span>
                   <select id="hudPosePart">
-                    <option value="full">Full Camera</option>
-                    <option value="upper">Upper Body</option>
-                    <option value="person">Person Only</option>
+                    <option value="full">Whole picture (best)</option>
+                    <option value="upper">Face &amp; upper body</option>
                   </select>
                 </div>
               </div>
               <div class="row2">
                 <div class="field">
-                  <span class="lbl"><span>Room Capture</span><b id="hudCleanDurVal">3s</b></span>
+                  <span class="lbl"><span>Empty room time</span><b id="hudCleanDurVal">3s</b></span>
                   <input type="range" id="hudCleanDur" min="2" max="10" step="1" value="3" />
                 </div>
                 <div class="field" style="justify-content:flex-end;">
@@ -704,7 +727,7 @@
               <div class="field">
                 <span class="lbl">Voice Listen Language</span>
                 <select id="hudListenLang">
-                  <option value="auto">Auto (Browser + Captions)</option>
+                  <option value="auto">Auto (English / Bangla / Hindi)</option>
                   <option value="en-US">English (en-US)</option>
                   <option value="bn-BD">Bengali (bn-BD)</option>
                   <option value="ar-SA">Arabic (ar-SA)</option>
@@ -741,8 +764,8 @@
                 <div class="field">
                   <span class="lbl">UI Appearance</span>
                   <select id="hudThemeSelect">
-                    <option value="solid">Solid (Default)</option>
-                    <option value="glass">Glassy Screen (Frosted)</option>
+                    <option value="solid">Solid</option>
+                    <option value="glass">Glassy Screen (Default)</option>
                   </select>
                 </div>
                 <div class="field">
@@ -756,14 +779,15 @@
                 </div>
               </div>
               <div class="row2">
-                <label class="trow"><span>Auto-mute audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
-                <label class="trow"><span>Mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
+                <label class="trow"><span>Auto-mute extension audio</span><input type="checkbox" id="hudAutoMute" checked /></label>
+                <label class="trow"><span>Require mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
               </div>
             </div>
             </div>
           </div>
         </div>
 
+        <div class="notice" id="hudNotice" style="display:none"></div>
         <div class="pill">
           <div class="drag" id="dragHandle" title="Drag VANISH bar">
             <img src="${iconUrl}" class="logo-mini" alt="" />
@@ -806,7 +830,23 @@
     }
   }
 
+  // Typing in a HUD text field must not reach Meet's global shortcuts (e.g. "c" toggles captions).
+  // Registered once, in the window capture phase (content scripts run at document_start, ahead of Meet).
+  function guardHudKeys() {
+    if (window.__vanishKeyGuard) return;
+    window.__vanishKeyGuard = true;
+    const block = (e) => {
+      if (!hostEl || !shadow || !e.composedPath().includes(hostEl)) return;
+      const a = shadow.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) {
+        e.stopImmediatePropagation(); // keep default so the character is still typed
+      }
+    };
+    ['keydown', 'keyup', 'keypress'].forEach((t) => window.addEventListener(t, block, true));
+  }
+
   function bindEvents() {
+    guardHudKeys();
     const q = (id) => shadow.getElementById(id);
     q('hudSnapBtn').addEventListener('click', triggerSnapSmart);
     if (q('hudQuickSnapBtn')) q('hudQuickSnapBtn').addEventListener('click', triggerSnapSmart);
@@ -963,15 +1003,15 @@
       });
     }
     q('hudOpenaiKey').addEventListener('input', (e) => {
-      savePatch({ openaiApiKey: e.target.value.trim() });
+      savePatch({ openaiApiKey: e.target.value.replace(/^\s*bearer\s+/i, '').replace(/["'`\s]+/g, '') });
       syncCopilotListener();
     });
     q('hudGeminiKey').addEventListener('input', (e) => {
-      savePatch({ geminiApiKey: e.target.value.trim() });
+      savePatch({ geminiApiKey: e.target.value.replace(/^\s*bearer\s+/i, '').replace(/["'`\s]+/g, '') });
       syncCopilotListener();
     });
     q('hudGrokKey').addEventListener('input', (e) => {
-      savePatch({ grokApiKey: e.target.value.trim() });
+      savePatch({ grokApiKey: e.target.value.replace(/^\s*bearer\s+/i, '').replace(/["'`\s]+/g, '') });
       syncCopilotListener();
     });
     q('hudCopilotRole').addEventListener('input', (e) => savePatch({ copilotRole: e.target.value }));
@@ -1018,6 +1058,7 @@
     q('hudPoseDur').addEventListener('input', (e) => {
       const v = Number(e.target.value);
       q('hudPoseDurVal').textContent = `${v}s`;
+      q('hudPoseHelpSecs').textContent = String(v);
       savePatch({ poseDuration: v });
     });
     q('hudCleanDur').addEventListener('input', (e) => {
@@ -1160,12 +1201,13 @@
     q('hudDurVal').textContent = `${Number(currentCfg.dustDuration).toFixed(1)}s`;
     q('hudPoseDur').value = currentCfg.poseDuration || 3;
     q('hudPoseDurVal').textContent = `${Number(currentCfg.poseDuration || 3)}s`;
+    q('hudPoseHelpSecs').textContent = String(Number(currentCfg.poseDuration || 3));
     q('hudCleanDur').value = currentCfg.cleanRoomDuration || 3;
     q('hudCleanDurVal').textContent = `${Number(currentCfg.cleanRoomDuration || 3)}s`;
     if (!latestState.cleanCaptureActive) {
       q('hudCaptureRoom').textContent = `📸 Save Empty Room (${Number(currentCfg.cleanRoomDuration || 3)}s)`;
     }
-    q('hudPosePart').value = currentCfg.posePart || 'full';
+    q('hudPosePart').value = currentCfg.posePart === 'upper' ? 'upper' : 'full';
     q('hudFxMode').value = currentCfg.fxMode || 'none';
     q('hudPresenterName').value = currentCfg.presenterName || '';
     q('hudAutoFrame').checked = Boolean(currentCfg.autoFrame);
@@ -1186,7 +1228,7 @@
     q('hudGrokKeyRow').style.display = prov === 'grok' ? 'flex' : 'none';
     q('hudKeyStatus').textContent =
       prov === 'gemini'
-        ? 'Gemini API Key required (gemini-2.0-flash)'
+        ? 'Gemini API Key required (Gemini Flash)'
         : prov === 'grok'
           ? 'xAI Grok API Key required (grok-3-mini)'
           : 'OpenAI / ChatGPT API Key required (gpt-4o-mini)';
@@ -1231,23 +1273,25 @@
       capBtn.textContent = `📸 Re-Save Empty Room (${cleanSec}s)`;
       capStatus.textContent = '100% real empty room saved!';
     } else {
-      roomBadge.textContent = 'Auto Room';
+      roomBadge.textContent = 'No room photo';
       roomBadge.className = 'badge';
       capBtn.textContent = `📸 Save Empty Room (${cleanSec}s)`;
-      capStatus.textContent = 'Step out of view to save your real empty room';
+      capStatus.textContent = latestState.plateStale
+        ? 'Your saved room photo no longer matches the camera view (camera or room moved), so it was not used. Save it again (step out of view).'
+        : 'Save your empty room once (step out of view) so vanish is invisible. It is remembered next time.';
     }
 
     if (latestState.state === 'recording_loop') {
       const rem = typeof latestState.poseRemainingSec === 'number' ? latestState.poseRemainingSec : Number(currentCfg.poseDuration || 3);
       dot.className = 'dot looping';
-      st.textContent = `Rec ${rem}s...`;
+      st.textContent = `Rec ${rem}s`;
       poseBtn.classList.add('looping');
       poseBtn.querySelector('span').textContent = `REC ${rem}s`;
       snapBtn.classList.remove('vanished');
       snapBtn.querySelector('span').textContent = 'SNAP';
     } else if (latestState.looping || latestState.state === 'looping') {
       dot.className = 'dot looping';
-      st.textContent = 'In Loop';
+      st.textContent = 'Pose on';
       poseBtn.classList.add('looping');
       poseBtn.querySelector('span').textContent = 'STOP';
       snapBtn.classList.remove('vanished');
@@ -1262,7 +1306,8 @@
       poseBtn.querySelector('span').textContent = 'POSE';
     } else if (latestState.inCall) {
       dot.className = 'dot active';
-      st.textContent = 'Active';
+      st.textContent = latestState.vanishWarning ? '⚠️ Check note' : 'Active';
+      st.title = latestState.vanishWarning || '';
       snapBtn.classList.remove('vanished');
       snapBtn.querySelector('span').textContent = 'SNAP';
       if (quickSnapBtn) quickSnapBtn.textContent = '🫰 Snap';
@@ -1271,6 +1316,26 @@
     } else {
       dot.className = 'dot';
       st.textContent = 'Ready';
+    }
+    const poseHint = q('hudPoseHint');
+    if (poseHint) {
+      const secs = Number(currentCfg.poseDuration || 3);
+      let t = `Press POSE, then sit naturally for ${secs}s.`;
+      if (latestState.state === 'recording_loop') {
+        const rem = typeof latestState.poseRemainingSec === 'number' ? latestState.poseRemainingSec : secs;
+        t = `● Recording… sit naturally and look at the camera. ${rem}s left. Do not leave yet.`;
+      } else if (latestState.looping || latestState.state === 'looping') {
+        t = '✓ Pose is on. You can step away now. Press STOP to come back.';
+      } else if (latestState.vanished) {
+        t = 'You are vanished. Press RETURN first, then you can record a pose.';
+      }
+      poseHint.textContent = t;
+    }
+    const notice = q('hudNotice');
+    if (notice) {
+      const w = (latestState.inCall && !latestState.vanished && latestState.vanishWarning) || '';
+      notice.style.display = w ? 'block' : 'none';
+      if (w) notice.textContent = '⚠️ ' + w;
     }
     syncPipState();
   }
@@ -1682,10 +1747,32 @@
     } catch (_) {}
 
     let full = '';
+    let settled = false; // DONE or ERROR received
+    let watchdog = null;
+    const finish = () => { settled = true; if (watchdog) { clearTimeout(watchdog); watchdog = null; } };
+    const showFriendly = (text) => {
+      // keep whatever part of the answer already streamed in; add the note underneath
+      if (full.trim()) { renderFormattedAi(aEl, `${full}\n\n⚠️ ${text}`); } else { aEl.textContent = `⚠️ ${text}`; }
+    };
     const tx = copilotListener && typeof copilotListener.getTranscriptText === 'function'
       ? copilotListener.getTranscriptText().slice(-1800)
       : '';
-    copilotPort = chrome.runtime.connect({ name: 'AI_COPILOT_STREAM' });
+    try {
+      copilotPort = chrome.runtime.connect({ name: 'AI_COPILOT_STREAM' });
+    } catch (_) {
+      // happens after the extension was reloaded/updated while this tab stayed open
+      aEl.textContent = '⚠️ Vanish FX was just updated. Please refresh this page to use AI again.';
+      return;
+    }
+    // If nothing at all arrives for 40 s the request is stuck: say so instead of "Thinking..." forever
+    watchdog = setTimeout(() => {
+      if (!settled) { finish(); showFriendly('The AI is taking too long to answer. Please try again.'); try { copilotPort.disconnect(); } catch (_) {} }
+    }, 40000);
+    copilotPort.onDisconnect.addListener(() => {
+      if (settled) return;
+      finish();
+      if (chrome.runtime.lastError || !full.trim()) showFriendly('Lost connection to the AI. Please try again.');
+    });
     copilotPort.onMessage.addListener((msg) => {
       if (!msg) return;
       if (msg.type === 'DELTA' || msg.type === 'REPLACE') {
@@ -1699,6 +1786,8 @@
           if (pAns) pAns.textContent = full.replace(/\*\*/g, '');
         }
       } else if (msg.type === 'DONE') {
+        finish();
+        if (!full.trim()) showFriendly('The AI sent back an empty answer. Please try again.');
         if (msgType === 'ASK' && full.trim()) {
           copilotHistory.push({ q: question, a: full.trim() });
           if (copilotHistory.length > 4) copilotHistory.shift();
@@ -1707,7 +1796,8 @@
           }
         }
       } else if (msg.type === 'ERROR') {
-        aEl.textContent = `⚠️ ${msg.error}`;
+        finish();
+        showFriendly(msg.error || 'The AI could not answer right now. Please try again.');
       }
     });
     copilotPort.postMessage({
@@ -1730,7 +1820,7 @@
     if (latestState.state === 'recording_loop') {
       const rem = typeof latestState.poseRemainingSec === 'number' ? latestState.poseRemainingSec : Number(currentCfg.poseDuration || 3);
       dot.className = 'dot looping';
-      st.textContent = `Rec ${rem}s...`;
+      st.textContent = `Rec ${rem}s`;
       poseBtn.classList.add('looping');
       poseBtn.querySelector('span').textContent = `REC ${rem}s`;
       snapBtn.classList.remove('vanished');
@@ -1812,6 +1902,27 @@
     } else if (msg.type === 'TRIGGER_SCREEN_AI') {
       if (!isMounted) mountHud();
       askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN');
+    } else if (msg.type === 'POPUP_SNAPSHOT') {
+      // Lets the toolbar popup show the same Live AI / Attendance data as the in-meeting panel.
+      const g = (id) => (shadow && shadow.getElementById(id) ? shadow.getElementById(id).textContent.trim() : '');
+      sendResponse({
+        ok: true,
+        mounted: isMounted,
+        att: attendanceTracker ? attendanceTracker.getSummary() : null,
+        tx: copilotListener && copilotListener.transcript ? copilotListener.transcript.slice(-12).map((x) => ({ speaker: x.speaker, text: x.text, lang: x.lang, time: x.time })) : [],
+        q: g('copilotQ'),
+        a: g('copilotA'),
+      });
+    } else if (msg.type === 'POPUP_ASK') {
+      if (!isMounted) mountHud();
+      if (msg.question) askCopilot(String(msg.question).slice(0, 600));
+      sendResponse({ ok: true });
+    } else if (msg.type === 'POPUP_CC' || msg.type === 'POPUP_SEND_CHAT') {
+      const el = shadow && shadow.getElementById(msg.type === 'POPUP_CC' ? 'copilotCcBtn' : 'copilotSendChatBtn');
+      if (el) el.click();
+      sendResponse({ ok: Boolean(el) });
+    } else if (msg.type === 'POPUP_ATT_CSV') {
+      sendResponse({ ok: Boolean(attendanceTracker), csv: attendanceTracker ? attendanceTracker.exportCsv() : '' });
     }
   });
 

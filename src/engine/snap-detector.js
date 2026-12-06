@@ -28,12 +28,18 @@
       this.pinchAt = 0;
       this.prevPinchDist = null;
       this.prevPinchTime = 0;
+      this.pinchArmed = false;
+      this.armedUntil = null; this.openSince = null; this.pinchFrames = 0;
+      this.pinchPalm = null;
+      this.prevPalm = null;
 
       // Wave fallback state
       this.prevFrame = null;
       this.prevMotion = null;
       this.waveStreak = 0;
       this.frameCount = 0;
+      this.waveTrack = []; // recent open-palm positions for oscillation counting
+      this.clapAt = 0; // time of the first clap of a possible double clap
 
       // Audio state
       this.analyser = null;
@@ -59,8 +65,12 @@
       this.lastVisualSnapAt = 0;
       this.lastAudioSnapAt = 0;
       this.pinchState = 'IDLE';
+      this.pinchArmed = false;
+      this.armedUntil = null; this.openSince = null; this.pinchFrames = 0;
       this.prevPinchDist = null;
       this.waveStreak = 0;
+      this.waveTrack = [];
+      this.clapAt = 0;
       this.audioPeakActive = false;
     }
 
@@ -87,7 +97,7 @@
       return true;
     }
 
-    update(procData, mask, procW, procH, now = performance.now(), hands = []) {
+    update(procData, mask, procW, procH, now = performance.now(), hands = [], handsLive = false) {
       if (this.triggerMode === 'manual') {
         this._updatePrev(procData);
         return;
@@ -109,24 +119,32 @@
         const win = document.hidden ? 550 : this.fusionWindowMs;
         const visualRecent = now - this.lastVisualSnapAt <= win;
         const audioRecent = now - this.lastAudioSnapAt <= win;
-        const handVisible = Array.isArray(hands) && hands.length > 0;
         const micSilent = !audioLive || this.lastAudioLevel < 0.004;
 
+        // A real pinch-release gesture is ALWAYS required in 'snap' mode: sound alone (keyboard, desk tap,
+        // a resting hand in frame) must never vanish the user. 'sound' mode is the audio-only trigger.
         if (this.requireAudio && audioLive) {
-          if ((visualRecent && audioRecent) || (audioSnap && handVisible) || (handSnap && micSilent)) {
-            this._fire(now);
-          }
-        } else if (handSnap || audioSnap) {
+          if ((visualRecent && audioRecent) || (handSnap && micSilent)) this._fire(now);
+        } else if (handSnap) {
           this._fire(now);
         }
         this._updatePrev(procData);
       } else if (this.triggerMode === 'sound') {
         this._updatePrev(procData);
+        // A single sound spike is far too easy to hit by accident (cough, desk tap, keyboard, a "p" in speech).
+        // Require a deliberate double clap/snap: two sharp transients 110-900 ms apart.
         if (audioLive && this._detectAudioTransient(now, 'sound')) {
-          this._fire(now);
+          if (this.clapAt && now - this.clapAt >= 110 && now - this.clapAt <= 900) {
+            this.clapAt = 0;
+            this._fire(now);
+          } else {
+            this.clapAt = now;
+          }
+        } else if (this.clapAt && now - this.clapAt > 900) {
+          this.clapAt = 0;
         }
       } else if (this.triggerMode === 'wave') {
-        if (this._detectHandWave(procData, procW, procH, hands)) {
+        if (handsLive ? this._detectHandWaveByPalm(hands, now) : this._detectHandWave(procData, procW, procH, hands)) {
           this._fire(now);
         }
       }
@@ -165,24 +183,60 @@
         }
       }
 
-      const d = hands[0].pinchDist;
+      const hand = hands[0];
+      const d = hand.pinchDist;
       const PINCH_ENTER = 0.42 + (this.sensitivity - 6) * 0.015;
       const PINCH_EXIT = 0.46;
+      const OPEN_DIST = 0.6; // hand must have been seen open before a pinch can arm
       const MIN_RELEASE_SPEED = 0.45; // normalized palm-widths / sec
+      const MAX_PALM_DRIFT = 0.07; // a real snap keeps the palm still
+
+      const STEADY_MS = 350; // an intentional snap starts from an open hand held roughly still
+      const STEP_DRIFT = 0.035; // max palm travel per frame while "steady"
+      const ARM_WINDOW_MS = 900; // pinch must start within this long after the last steady-open frame
+      const stepDrift = this.prevPalm ? Math.hypot(hand.palmX - this.prevPalm.x, hand.palmY - this.prevPalm.y) : 0;
+
+      // Tracker lost and re-found the hand (palm teleports): never treat that as a gesture.
+      if (stepDrift > 0.12) {
+        this.pinchState = 'IDLE';
+        this.pinchArmed = false;
+        this.openSince = null;
+      }
+      this.prevPalm = { x: hand.palmX, y: hand.palmY };
+
+      if (d >= OPEN_DIST && stepDrift <= STEP_DRIFT) {
+        if (this.openSince == null) this.openSince = now;
+        if (now - this.openSince >= STEADY_MS) this.armedUntil = now + ARM_WINDOW_MS;
+      } else if (d >= OPEN_DIST) {
+        this.openSince = null; // open but moving (talking with hands, waving): not a presented hand
+      }
+      this.pinchArmed = this.armedUntil != null && now <= this.armedUntil;
 
       if (this.pinchState === 'IDLE') {
-        if (d <= PINCH_ENTER) {
+        // A resting/curled hand reads as "pinched" for seconds; only an open hand can start a pinch.
+        if (d <= PINCH_ENTER && this.pinchArmed) {
           this.pinchState = 'PINCHED';
           this.pinchAt = now;
+          this.pinchFrames = 1;
+          this.pinchPalm = { x: hand.palmX, y: hand.palmY };
+          this.armedUntil = null;
+          this.openSince = null;
         }
       } else if (this.pinchState === 'PINCHED') {
+        if (d <= PINCH_ENTER) this.pinchFrames = (this.pinchFrames || 0) + 1;
         if (now - this.pinchAt > 550) {
           this.pinchState = 'IDLE';
+          this.pinchArmed = false; // held too long = not a snap; must open fully before re-arming
         } else if (d >= PINCH_EXIT && this.prevPinchDist !== null) {
           const dt = Math.max(0.01, (now - this.prevPinchTime) / 1000);
           const speed = (d - this.prevPinchDist) / dt;
+          const drift = this.pinchPalm
+            ? Math.hypot(hand.palmX - this.pinchPalm.x, hand.palmY - this.pinchPalm.y)
+            : 0;
           this.pinchState = 'IDLE';
-          if (speed >= MIN_RELEASE_SPEED) {
+          this.pinchArmed = false;
+          // a one-frame dip is tracker jitter, not a pinch
+          if (speed >= MIN_RELEASE_SPEED && drift <= MAX_PALM_DRIFT && (this.pinchFrames || 0) >= 2) {
             this.prevPinchDist = d;
             this.prevPinchTime = now;
             return true;
@@ -192,6 +246,43 @@
 
       this.prevPinchDist = d;
       this.prevPinchTime = now;
+      return false;
+    }
+
+    /**
+     * Wave = an OPEN palm travelling side to side: >= 3 direction reversals, each swing at least ~6% of the
+     * frame wide, inside 1.4 s. Needs a visible open hand, so walking, nodding or shifting in the chair never
+     * counts (the old whole-frame motion test fired on all of those).
+     */
+    _detectHandWaveByPalm(hands, now) {
+      const hand = Array.isArray(hands) && hands.length ? hands[0] : null;
+      if (!hand || hand.pinchDist < 0.5) {
+        // brief tracking drops are tolerated; a closed or missing hand for >0.4 s ends the attempt
+        if (this.waveTrack.length && now - this.waveTrack[this.waveTrack.length - 1].t > 400) this.waveTrack = [];
+        return false;
+      }
+      const tr = this.waveTrack;
+      tr.push({ t: now, x: hand.palmX, y: hand.palmY });
+      while (tr.length && now - tr[0].t > 1400) tr.shift();
+      if (tr.length < 6) return false;
+
+      const minSwing = 0.07 - (this.sensitivity - 6) * 0.006;
+      let dir = 0, reversals = 0, extremeX = tr[0].x, yMin = tr[0].y, yMax = tr[0].y, xMin = tr[0].x, xMax = tr[0].x;
+      for (let i = 1; i < tr.length; i++) {
+        const p = tr[i];
+        xMin = Math.min(xMin, p.x); xMax = Math.max(xMax, p.x);
+        yMin = Math.min(yMin, p.y); yMax = Math.max(yMax, p.y);
+        const dx = p.x - extremeX;
+        if (dir >= 0 && dx <= -minSwing) { if (dir !== 0) reversals++; dir = -1; extremeX = p.x; }
+        else if (dir <= 0 && dx >= minSwing) { if (dir !== 0) reversals++; dir = 1; extremeX = p.x; }
+        else if ((dir === 1 && p.x > extremeX) || (dir === -1 && p.x < extremeX)) extremeX = p.x;
+      }
+      // mostly sideways, not a hand being raised/lowered
+      const sideways = (xMax - xMin) >= (yMax - yMin) * 0.8;
+      if (reversals >= 3 && sideways) {
+        this.waveTrack = [];
+        return true;
+      }
       return false;
     }
 

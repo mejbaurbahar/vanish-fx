@@ -1,0 +1,98 @@
+<!doctype html><meta charset="utf-8"><title>User journeys</title>
+<pre id="out">running… (about 40 s)</pre>
+<script src="../src/engine/background-model.js"></script>
+<script src="../src/engine/dust-effect.js"></script>
+<script src="../src/engine/studio-fx.js"></script>
+<script src="../src/engine/snap-detector.js"></script>
+<script src="../src/engine/presence-loop.js"></script>
+<script src="../src/engine/pipeline.js"></script>
+<script>
+// Ten "end users" doing awkward things to the REAL pipeline with a synthetic camera.
+const W = 320, H = 240, res = [];
+const check = (n, ok, x = '') => res.push((ok ? 'PASS ' : 'FAIL ') + n + (x ? '  ' + x : ''));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let withPerson = true;
+const cam = document.createElement('canvas'); cam.width = W; cam.height = H;
+const cc = cam.getContext('2d'); const t0 = performance.now();
+(function draw() {
+  cc.fillStyle = '#556'; cc.fillRect(0, 0, W, H);
+  cc.fillStyle = '#f00'; cc.fillRect(38, 0, 4, H);
+  if (withPerson) { cc.fillStyle = '#fff'; cc.fillRect(160 + 90 * Math.sin((performance.now() - t0) / 700) - 20, 60, 40, 90); }
+  requestAnimationFrame(draw);
+})();
+const mk = (s = {}) => new window.__SNAP_VANISH__.SnapVanishPipeline(cam.captureStream(30), Object.assign({ triggerMode: 'manual', vanishAction: 'vanish', autoMute: false, dustDuration: 1, vanishWithoutDetector: true }, s));
+const waitState = async (p, st, ms) => { const e = performance.now() + ms; while (performance.now() < e) { if (p.state === st) return true; await sleep(40); } return p.state === st; };
+const settled = (p) => ['normal', 'vanished', 'looping'].includes(p.state);
+
+(async () => {
+  // U1: normal vanish and return
+  let p = mk(); await sleep(1800);
+  p.toggleSnap(); check('U1 vanish starts', p.state === 'vanishing', p.state);
+  check('U1 vanish completes', await waitState(p, 'vanished', 5000), p.state);
+  p.toggleSnap(); check('U1 return starts', p.state === 'returning', p.state);
+  check('U1 back to normal', await waitState(p, 'normal', 5000), p.state);
+
+  // U2: impatient user mashes the button 8x in 400 ms
+  for (let i = 0; i < 8; i++) { p.toggleSnap(); await sleep(50); }
+  await sleep(4500);
+  check('U2 mashing the button never leaves a stuck state', settled(p), p.state);
+
+  // U3: pose while vanishing returns instead of recording; snap during recording vanishes
+  if (p.state === 'vanished') { p.toggleSnap(); await waitState(p, 'normal', 5000); }
+  p.toggleSnap(); await sleep(300); p.togglePresenceLoop();
+  check('U3 pose during vanish brings you back', ['returning', 'normal'].includes(p.state), p.state);
+  await waitState(p, 'normal', 5000);
+  p.togglePresenceLoop(); await sleep(500); p.toggleSnap();
+  check('U3 snap while recording a pose vanishes', p.state === 'vanishing', p.state);
+  await waitState(p, 'vanished', 5000); p.toggleSnap(); await waitState(p, 'normal', 5000);
+
+  // U4: detector not running -> the user is warned instead of getting a wrong vanish; second press goes ahead
+  p.updateSettings({ vanishWithoutDetector: false }); p.bgModel.mlReady = false;
+  p.toggleSnap();
+  check('U4 no detector: first press does NOT start a wrong vanish', p.state === 'normal', p.state);
+  check('U4 no detector: user is told why', /detector/i.test(p.vanishWarning || ''), p.vanishWarning);
+  p.toggleSnap();
+  check('U4 no detector: second press proceeds (rough result, user accepted)', p.state === 'vanishing', p.state);
+  await waitState(p, 'vanished', 5000); p.toggleSnap(); await waitState(p, 'normal', 5000);
+  p.updateSettings({ vanishWithoutDetector: true });
+
+  // U4b: nobody in the picture although the detector says it works
+  withPerson = false; await sleep(6000);
+  p.bgModel.mlReady = true; p.bgModel.mlLastReceivedAt = performance.now(); p.bgModel.mlMask.fill(0);
+  p.bgModel.mask.fill(0); p.bgModel.everMoved && p.bgModel.everMoved.fill(0);
+  p.bgModel.mlReady = true;
+  const keep = p.bgModel.mask; p.toggleSnap();
+  check('U4b nobody visible: no fake vanish, user told', p.state === 'normal' && /see|view|detect/i.test(p.vanishWarning || ''), p.state + ' / ' + p.vanishWarning);
+  withPerson = true; await sleep(1500);
+
+  // U5: disabled extension does nothing
+  p.updateSettings({ enabled: false }); p.toggleSnap(); p.togglePresenceLoop();
+  check('U5 disabled: triggers ignored', p.state === 'normal', p.state);
+  p.updateSettings({ enabled: true });
+
+  // U6: nonsense settings values do not break anything
+  p.updateSettings({ poseDuration: 'abc', dustDuration: -5, sensitivity: 9999, posePart: 'zzz' });
+  p.togglePresenceLoop(); check('U6 junk settings: pose still starts', p.state === 'recording_loop', p.state);
+  check('U6 junk settings: pose still finishes', await waitState(p, 'looping', 9000), p.state);
+  p.togglePresenceLoop(); await waitState(p, 'normal', 4000);
+  p.updateSettings({ poseDuration: 3, dustDuration: 1, sensitivity: 6, posePart: 'full' });
+
+  // U7: reset background / capture room in the middle of things must not throw
+  let threw = false; try { p.resetBackground(); p.captureCleanRoom(); p.captureCleanRoom(); } catch (e) { threw = e; }
+  check('U7 reset + double capture room does not throw', !threw, String(threw));
+
+  // U8: destroy then keep pressing
+  p.destroy(); threw = false; try { p.toggleSnap(); p.togglePresenceLoop(); } catch (e) { threw = e; }
+  check('U8 pressing buttons after the call ended does not throw', !threw, String(threw));
+
+  // U9: the meeting stops the camera track more than once -> teardown runs exactly once (no double terminate/close)
+  const q = mk(); await sleep(600);
+  let terminated = 0; const realTerm = q.bgWorker && q.bgWorker.terminate ? q.bgWorker.terminate.bind(q.bgWorker) : null;
+  if (q.bgWorker) q.bgWorker.terminate = () => { terminated++; if (realTerm) realTerm(); };
+  const outTrack = q.outputStream.getVideoTracks()[0];
+  threw = false; try { outTrack.stop(); outTrack.stop(); q.destroy(); } catch (e) { threw = e; }
+  check('U9 stopping the camera track twice tears down once without error', !threw && (q.bgWorker ? terminated === 1 : true), `terminate calls=${terminated} threw=${threw}`);
+
+  document.getElementById('out').textContent = res.join('\n') + '\n' + (res.some(r => r.startsWith('FAIL')) ? 'RESULT: FAIL' : 'RESULT: ALL PASS');
+})().catch(e => { document.getElementById('out').textContent = res.join('\n') + '\nERROR ' + e + e.stack; });
+</script>

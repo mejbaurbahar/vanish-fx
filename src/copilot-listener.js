@@ -27,7 +27,7 @@
     if (/[\u3040-\u30FF]/.test(s)) return 'Japanese (日本語)';
     if (/[\uAC00-\uD7AF]/.test(s)) return 'Korean (한국어)';
     if (/[\u0400-\u04FF]/.test(s)) return 'Russian';
-    if (/\b(kemon|ki korbo|tumi|apni|bhai|korchi|bolen|kothay|keno|amar|tomar|ami|hobe|na|ache)\b/i.test(s)) {
+    if (/\b(kemon|ki korbo|tumi|apni|bhai|korchi|bolen|kothay|keno|amar|tomar|ami|hobe|ache|achen|koto|dam|kobe|jani|janen|bujhte|parchi|parbo|dhonnobad|valo|bhalo|ekta|kintu|kore|korte|shuru|hoyeche|lagbe)\b/i.test(s)) {
       return 'Banglish / Bengali';
     }
     if (/\b(cómo|qué|por qué|cuándo|dónde|gracias|buenos días)\b/i.test(s)) return 'Spanish';
@@ -290,11 +290,34 @@
         const rec = new SR();
         rec.continuous = true;
         rec.interimResults = false;
-        rec.lang = this.listenLang && this.listenLang !== 'auto' ? this.listenLang : (navigator.language || 'en-US');
+        const auto = !this.listenLang || this.listenLang === 'auto';
+        // Auto mode: the browser recogniser only understands ONE language at a time. Bangla spoken into an
+        // English recogniser comes out as wrong English, so we try English / Bangla / Hindi in turn and keep
+        // whichever one the browser is most confident about.
+        if (!this.autoScores) this.autoScores = {};
+        const cands = [...new Set([navigator.language || 'en-US', 'en-US', 'bn-BD', 'hi-IN'])];
+        if (auto && !this.autoLang) this.autoLang = cands[0];
+        rec.lang = auto ? this.autoLang : this.listenLang;
         rec.onresult = (ev) => {
           if (!this.enabled || !this.canAsk || isMeetingMicMuted()) return;
           const res = ev.results[ev.results.length - 1];
           if (!res || !res.isFinal) return;
+          const conf = res[0] && typeof res[0].confidence === 'number' ? res[0].confidence : 0.8;
+          if (auto) {
+            const sc = (this.autoScores[rec.lang] = this.autoScores[rec.lang] || { sum: 0, n: 0 });
+            sc.sum += conf; sc.n++;
+            const bengaliScript = /[\u0980-\u09FF]/.test((res[0] && res[0].transcript) || '');
+            const untried = cands.filter((c) => !this.autoScores[c]);
+            if (!bengaliScript && sc.n >= 2 && sc.sum / sc.n < 0.7 && untried.length) {
+              this.autoLang = untried[0];              // poor confidence: try the next language
+              try { rec.stop(); } catch (_) {}
+              return;
+            }
+            if (sc.n >= 2) {                           // everything tried: settle on the best average
+              const best = Object.keys(this.autoScores).filter((k) => this.autoScores[k].n).sort((a, b) => this.autoScores[b].sum / this.autoScores[b].n - this.autoScores[a].sum / this.autoScores[a].n)[0];
+              if (best && best !== rec.lang && !untried.length) { this.autoLang = best; try { rec.stop(); } catch (_) {} return; }
+            }
+          }
           const transcript = (res[0] && res.transcript ? res.transcript : (res[0] && res[0].transcript) || '').trim();
           this._recordLine(transcript, 'You');
           if (this._isQuestion(transcript)) {
@@ -304,6 +327,11 @@
         rec.onerror = () => {};
         rec.onend = () => {
           if (this.enabled && this.canAsk && this.recognition === rec) {
+            if (auto && rec.lang !== this.autoLang) {  // language switched: restart with a new recogniser
+              this.recognition = null;
+              this._startSpeechFallback();
+              return;
+            }
             try { rec.start(); } catch (_) {}
           }
         };

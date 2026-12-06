@@ -4,6 +4,8 @@
     sensitivity: 6,
     dustDuration: 2.2,
     poseDuration: 3,
+    cleanRoomDuration: 3,
+    posePart: 'full',
     dustDirection: 'right',
     autoMute: true,
     audioConfirm: true,

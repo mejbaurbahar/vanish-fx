@@ -112,6 +112,13 @@
       };
 
       this.outputStream.addTrack(outTrack);
+
+      // Camera unplugged / revoked by the OS: stop the render loops instead of drawing a dead video forever.
+      track.addEventListener('ended', () => {
+        if (this.destroyed) return;
+        this.destroy();
+        try { origStop(); } catch (_) {}
+      });
     }
 
     _setupAudio() {
@@ -196,6 +203,12 @@
     togglePresenceLoop() {
       if (!this.settings.enabled) return;
 
+      // A pose trigger while vanished (or mid-vanish) means "come back", never "record the vanished feed".
+      if (this.state === 'vanished' || this.state === 'vanishing' || this.state === 'returning') {
+        this.toggleSnap();
+        return;
+      }
+
       const now = performance.now();
       if (this.state === 'looping') {
         // Seamless 850ms cross-fade return to live camera (zero jump!)
@@ -240,8 +253,44 @@
       const now = performance.now();
       const durationMs = Math.max(500, (this.settings.dustDuration || 2.2) * 1000);
       if (this.state === 'normal' || this.state === 'returning') {
+        if (!this.lastFrame) {
+          this.vanishWarning = 'Camera is still starting. Try again in a moment.';
+          this.vanishWarningAt = now;
+          this._emitState();
+          return;
+        }
         if (this.lastFrame) {
           this.bgModel.buildEmptyRoom(this.video);
+          // If nothing at all was marked as "person" the empty room would still contain you: vanish would do
+          // nothing while claiming success. Refuse and say why (unless a saved room photo + working detector
+          // say the room really is empty).
+          // Without the AI person detector the "person" is only a guessed head-and-shoulders blob in the middle of
+          // the picture, so vanish would leave parts of you visible or cut out the wrong area. Say so; a second
+          // press within 8 s goes ahead anyway for people who accept the rougher result.
+          if (!this.bgModel.mlReady && !this.settings.vanishWithoutDetector && this.state === 'normal') {
+            if (!(this.heuristicOkUntil && now < this.heuristicOkUntil)) {
+              this.heuristicOkUntil = now + 8000;
+              this.vanishWarning = this.bgModel.segFailed
+                ? 'The AI person detector could not start (check your internet, then refresh the page). Press again to vanish anyway (rough result).'
+                : 'The AI person detector is still loading. Wait a few seconds, or press again to vanish anyway (rough result).';
+              this.vanishWarningAt = now;
+              this._emitState();
+              return;
+            }
+          }
+          // count the raw person evidence (before the mask is grown), so stray noise pixels can't pass for a person
+          let covered = 0; const bm = this.bgModel;
+          for (let i = 0; i < bm.n; i++) if (bm.mask[i] || (bm.mlReady && bm.mlMask[i] > 0.1)) covered++;
+          const frac = covered / bm.n;
+          if (frac < 0.01 && this.state === 'normal') {
+            this.vanishWarning = this.bgModel.mlReady
+              ? 'You were not detected in the picture. Sit in view and try again.'
+              : 'Person detector is still loading. Wait a few seconds and try again.';
+            this.vanishWarningAt = now;
+            this._emitState();
+            return;
+          }
+          this.vanishWarning = '';
           // Disintegrate only the participant's soft silhouette, never the room background
           const dustAlpha = new Float32Array(this.bgModel.n);
           for (let i = 0; i < dustAlpha.length; i++) {
@@ -308,6 +357,7 @@
           looping: this.state === 'looping' || this.state === 'recording_loop',
           loopProgress,
           poseRemainingSec,
+          vanishWarning: this.vanishWarning && performance.now() - (this.vanishWarningAt || 0) < 7000 ? this.vanishWarning : '',
           posePart: this.settings.posePart || 'full',
           cleanCaptureActive: this.bgModel.cleanCaptureActive,
           cleanCaptureProgress: this.bgModel.getCleanCaptureProgress(),
@@ -315,6 +365,9 @@
             ? Math.max(0, Math.ceil(((Number(this.settings.cleanRoomDuration) || 3) * 1000 - Math.max(0, performance.now() - (this.cleanCaptureStart || performance.now()))) / 1000))
             : 0,
           hasCleanPlate: this.bgModel.hasCleanPlate,
+          plateStale: !!this.bgModel.plateStale && !this.bgModel.hasCleanPlate,
+          mlReady: !!this.bgModel.mlReady,
+          segFailed: !!this.bgModel.segFailed,
           audioLevel: this.detector ? this.detector.lastAudioLevel : 0,
           handDetected: Array.isArray(this.bgModel.latestHands) && this.bgModel.latestHands.length > 0,
           learningProgress: this.bgModel.getLearningProgress(),
@@ -361,7 +414,7 @@
 
           const isTransitioning = this.state === 'vanishing' || this.state === 'returning' || this.state === 'recording_loop';
           if (this.settings.enabled && !isTransitioning) {
-            this.detector.update(frameInfo.procData, frameInfo.mask, frameInfo.procW, frameInfo.procH, now, frameInfo.hands);
+            this.detector.update(frameInfo.procData, frameInfo.mask, frameInfo.procW, frameInfo.procH, now, frameInfo.hands, this.bgModel.mlReady && now - (this.bgModel.handsUpdatedAt || 0) < 1500);
           }
 
           const durationMs = Math.max(500, (this.settings.dustDuration || 2.2) * 1000);
@@ -379,11 +432,7 @@
           } else if (this.state === 'recording_loop') {
             if (this.studioFx) {
               const audioLvl = this.detector ? this.detector.lastAudioLevel : 0;
-              const recSettings =
-                this.settings.posePart === 'person' && this.settings.fxMode === 'none'
-                  ? { ...this.settings, fxMode: 'privacyBlur' }
-                  : this.settings;
-              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, recSettings, audioLvl, now);
+              this.studioFx.render(this.ctx, this.video, this.width, this.height, frameInfo, this.settings, audioLvl, now);
             } else {
               this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
             }
@@ -391,16 +440,25 @@
             this.presenceLoop.pushLiveFrame(this.canvas, now);
             if (this.presenceLoop.hasEnoughHistory() && this.presenceLoop.startPlayback(now)) {
               this.state = 'looping';
+              this.loopEnterAt = now;
               if (this.settings.autoMute) {
                 this._setMicMuted(true);
               }
               this._emitState();
             }
           } else if (this.state === 'looping') {
-            this.presenceLoop.render(this.ctx, this.width, this.height, now);
+            this.presenceLoop.render(this.ctx, this.width, this.height, now, this.video);
+            // The loop starts from footage a few seconds old: ease from the live picture into it (no jump)
+            const ft = Math.max(0, Math.min(1, (now - (this.loopEnterAt || 0)) / 700));
+            if (ft < 1) {
+              this.ctx.save();
+              this.ctx.globalAlpha = 1 - ft * ft * (3 - 2 * ft);
+              this.ctx.drawImage(this.video, 0, 0, this.width, this.height);
+              this.ctx.restore();
+            }
           } else if (this.state === 'exiting_loop') {
             // Render outgoing pose loop, then smoothstep-blend live camera on top
-            this.presenceLoop.render(this.ctx, this.width, this.height, now);
+            this.presenceLoop.render(this.ctx, this.width, this.height, now, this.video);
             const t = Math.max(0, Math.min(1, (now - this.transitionStart) / 850));
             const alpha = t * t * (3 - 2 * t);
             this.ctx.save();
@@ -452,9 +510,18 @@
           ['let t=null;self.onmessage=e=>{if(e.data==="start"){if(!t)t=setInterval(()=>self.postMessage(1),38);}else{clearInterval(t);t=null;}};'],
           { type: 'application/javascript' }
         );
-        const url = URL.createObjectURL(blob);
+        let url = URL.createObjectURL(blob);
+        // Pages that enforce Trusted Types (Google Meet) reject a plain-string Worker URL.
+        if (window.trustedTypes) {
+          try {
+            url = window.trustedTypes.createPolicy('vanish-fx-timer', { createScriptURL: (s) => s }).createScriptURL(url);
+          } catch (_) {
+            URL.revokeObjectURL(url);
+            throw new Error('trusted-types policy not allowed'); // use the interval fallback below
+          }
+        }
         this.bgWorker = new Worker(url);
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(String(url));
         this.bgWorker.onmessage = () => {
           if (this.destroyed) return;
           const now = performance.now();
@@ -477,6 +544,9 @@
     }
 
     destroy() {
+      // Meet calls track.stop() several times (and the camera can also end by itself): tear down exactly once.
+      if (this._tornDown) return;
+      this._tornDown = true;
       this.destroyed = true;
       if (this.rafId) cancelAnimationFrame(this.rafId);
       if (this.bgTimerId) clearInterval(this.bgTimerId);

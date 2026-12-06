@@ -52,7 +52,15 @@
   }
 
   function canonicalKey(name) {
-    return name.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff\u0900-\u097f\u0600-\u06ff]+/gi, ' ').trim();
+    // any letter/number in any script (Chinese, Cyrillic, Korean... used to collapse to an empty key and be dropped)
+    return name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  // Quote for CSV and neutralise spreadsheet formulas (a name like =HYPERLINK(...) would otherwise execute in Excel)
+  function csvCell(v) {
+    let t = String(v || '').replace(/[\r\n]+/g, ' ');
+    if (/^[=+\-@\t]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
   }
 
   function formatDuration(ms) {
@@ -162,6 +170,12 @@
         )
       );
       if (!inCall && this.records.size === 0) return;
+      // A new call in the same tab must not inherit the previous call's attendance
+      if (inCall && this.wasInCall === false && this.records.size > 0) {
+        this.records.clear();
+        this.missCounts.clear();
+      }
+      this.wasInCall = inCall;
 
       const now = Date.now();
       const visible = inCall ? this._extractParticipants() : [];
@@ -269,8 +283,8 @@
       const rows = [['Participant', 'Email', 'Status', 'First Joined', 'Last Left', 'Rejoins', 'Leaves', 'Total Duration']];
       for (const r of list) {
         rows.push([
-          `"${r.name.replace(/"/g, '""')}"`,
-          `"${(r.email || '').replace(/"/g, '""')}"`,
+          csvCell(r.name),
+          csvCell(r.email),
           r.present ? 'Present' : 'Left',
           r.joinedStr,
           r.leftStr,

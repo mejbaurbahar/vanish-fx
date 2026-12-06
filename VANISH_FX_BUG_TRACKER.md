@@ -1,0 +1,17 @@
+# Vanish FX — Bug Tracker (this QA session, 2026-12-06)
+
+Statuses: **Fixed+live** = fix confirmed in real Meet; **Fixed+offline** = fix confirmed by automated test only (live re-check blocked, see QA report); **Open** = not fixed.
+
+| ID | Sev | Feature | Root cause | Fix (files) | Regression test | Status |
+|---|---|---|---|---|---|---|
+| B1 | High | Live AI | Newest Gemini model for the key (`gemini-3.8-flash`) has no free quota -> 429 shown as "limit reached" although `gemini-2.5-flash` answers 200 on the same key (checked directly against the API). Old code cached one model and never tried another. | `src/background.js`: `getGeminiModels` ranks the key's Flash models, remembers the one that answered, advances on 429/404 | `test/ai-errors.test.js` "model out of quota (429) -> next model" | Fixed+offline (UI path seen live: friendly message) |
+| B2 | Med | Clean-room photo | Saved plate is correctly rejected when the camera/room moved, but the HUD gave no reason ("No room photo"). | `src/engine/pipeline.js` (`plateStale` in state), `src/floating-hud.js` message | seen live | Fixed+live |
+| B3 | High | Vanish quality | `_harvestFullResAtlas` accepted a cell as background if that cell alone looked clear; 8px cells at a person's edge contain person pixels, stored with high confidence and later shown as skin-coloured blocks. | `src/engine/background-model.js`: harvest only where the whole 5x5-cell neighbourhood is clear | `test/full-vanish.test.html` #9 (spill pixels never enter atlas) | Fixed+live (blocks gone in live screenshot) |
+| B4 | Med | Vanish quality | Atlas-vs-synthesised-fill border used a per-cell hard test -> 8px stair-steps. | `src/engine/background-model.js`: bilinear confidence + smoothstep feather | existing full-vanish/user-journeys suites | Fixed+offline (not re-screenshotted live) |
+| B5 | Med | Lifecycle | `SnapVanishPipeline.destroy()` was not idempotent. Meet calls `track.stop()` more than once; live counter showed `terminate()` called twice per pipeline (timer-worker count went -1 per camera-off). | `src/engine/pipeline.js` `_tornDown` guard | `test/user-journeys.test.html` U9 | Fixed+offline (live evidence is the "before") |
+| B6 | Low | Lifecycle | Pipeline ignored the real camera track ending by itself (unplug/OS revoke); render loops kept running on a dead video. | `src/engine/pipeline.js` `ended` listener | none (needs real device loss) | Fixed+offline, unexercised |
+| B7 | Info | Diagnostics | No way to see from the page whether the segmenter was ready/failed. | `mlReady`, `segFailed` added to `STATE_UPDATE` | n/a | Done |
+| E1 | Blocker (env) | Test environment | Chrome audio service / video-capture service stuck: `getUserMedia` (audio or video) never resolves in any tab, with the extension's hook **disabled** too. `AudioContext ... error from the audio device` in console; an "iPhone Microphone" (Continuity) device is present. Not an extension bug. Restarting the two Chrome helper processes was denied by the permission classifier; `coreaudiod` needs sudo. | none | n/a | Open (needs Chrome restart by the owner) |
+| O1 | Med | Vanish | In a live screenshot a person at the frame edge / moving fast was still partly visible (mask lag or edge case). Could not be reproduced under control because of E1. | — | — | Open, unverified |
+
+Earlier rounds in this session (friendly AI errors, sticky popup, pose UX, Bangla auto-detect, attendance CSV/keys, settings validation, refuse-vanish-when-nobody-detected, HUD readability) are in `docs/ROOT_CAUSE_ANALYSIS.md`.

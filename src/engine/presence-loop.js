@@ -169,7 +169,7 @@
      * Render the lifelike presence loop with smooth segment crossfading
      * and subtle organic breathing micro-motion.
      */
-    render(ctx, width, height, now = performance.now()) {
+    render(ctx, width, height, now = performance.now(), liveVideo = null) {
       if (!this.active || this.segments.length === 0) return;
 
       const seg = this.segments[this.segIdx];
@@ -198,25 +198,40 @@
       const dx = (width - dw) * 0.5;
       const dy = (height - dh) * 0.5;
 
-      // Crop region if user selected 'upper' (Face & Upper Body)
-      const bw = bmp.width || width;
-      const bh = bmp.height || height;
-      const isUpper = this.posePart === 'upper';
-      const sx = isUpper ? bw * 0.16 : 0;
-      const sy = isUpper ? bh * 0.02 : 0;
-      const sw = isUpper ? bw * 0.68 : bw;
-      const sh = isUpper ? bh * 0.68 : bh;
-
+      // Never crop/zoom: a zoomed loop is an obvious tell that the camera changed. 'upper' loops only the top
+      // ~72% of the picture and keeps the lower part live (feathered seam), everything else loops fully.
+      const isUpper = this.posePart === 'upper' && liveVideo && liveVideo.readyState >= 2;
       ctx.save();
-      ctx.drawImage(bmp, sx, sy, sw, sh, dx, dy, dw, dh);
-
-      // Smooth crossfade at segment transition boundaries
-      if (idx < this.fadeFrames && this.segments.length > 1) {
-        const prevSeg = this.segments[(this.segIdx - 1 + this.segments.length) % this.segments.length];
-        const prevBmp = prevSeg[prevSeg.length - 1];
-        const alpha = 1 - idx / this.fadeFrames;
-        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-        ctx.drawImage(prevBmp, sx, sy, sw, sh, dx, dy, dw, dh);
+      if (isUpper) {
+        ctx.drawImage(liveVideo, 0, 0, width, height);
+        const cut = height * 0.72, feather = height * 0.1;
+        const layer = this._layer || (this._layer = document.createElement('canvas'));
+        if (layer.width !== width || layer.height !== height) { layer.width = width; layer.height = height; }
+        const lc = layer.getContext('2d');
+        lc.globalCompositeOperation = 'source-over';
+        lc.clearRect(0, 0, width, height);
+        lc.drawImage(bmp, dx, dy, dw, dh);
+        if (idx < this.fadeFrames) {
+          const prevSeg = this.segments[(this.segIdx - 1 + this.segments.length) % this.segments.length];
+          lc.globalAlpha = Math.max(0, Math.min(1, 1 - idx / this.fadeFrames));
+          lc.drawImage(prevSeg[prevSeg.length - 1], dx, dy, dw, dh);
+          lc.globalAlpha = 1;
+        }
+        lc.globalCompositeOperation = 'destination-in';
+        const g = lc.createLinearGradient(0, cut - feather, 0, cut);
+        g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        lc.fillStyle = g;
+        lc.fillRect(0, 0, width, cut);
+        lc.globalCompositeOperation = 'source-over';
+        ctx.drawImage(layer, 0, 0);
+      } else {
+        ctx.drawImage(bmp, dx, dy, dw, dh);
+        // Cross-fade the loop point (also for a single segment) so it never pops
+        if (idx < this.fadeFrames) {
+          const prevSeg = this.segments[(this.segIdx - 1 + this.segments.length) % this.segments.length];
+          ctx.globalAlpha = Math.max(0, Math.min(1, 1 - idx / this.fadeFrames));
+          ctx.drawImage(prevSeg[prevSeg.length - 1], dx, dy, dw, dh);
+        }
       }
       ctx.restore();
     }

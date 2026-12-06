@@ -1,0 +1,107 @@
+<!doctype html><meta charset="utf-8"><title>Snap trigger test</title>
+<pre id="out">running…</pre>
+<script src="../src/engine/snap-detector.js"></script>
+<script>
+// In 'snap' mode vanish must fire only on a real pinch-release; audio spikes alone must never fire.
+const res = [], check = (n, ok) => res.push((ok ? 'PASS ' : 'FAIL ') + n);
+const mk = (opts) => {
+  let fired = 0;
+  const d = new window.__SNAP_VANISH__.SnapDetector(() => fired++);
+  d.configure(opts);
+  d._isAudioLive = () => opts.audioLive;
+  d._detectAudioTransient = () => opts.spike;           // simulated loud click every frame
+  d.analyser = {};
+  d.lastAudioLevel = 0.5;
+  return { d, fired: () => fired };
+};
+const rest = [{ pinchDist: 0.9, palmX: .5, palmY: .5 }];  // hand visible, not pinching
+const run = (d, hands, t0 = 100000) => { for (let i = 0; i < 20; i++) d.update(new Uint8ClampedArray(16), null, 2, 2, t0 + i * 40, hands); };
+
+let t = mk({ triggerMode: 'snap', requireAudio: true, audioLive: true, spike: true });
+run(t.d, rest);   check('audio spike + resting hand does NOT vanish', t.fired() === 0);
+t = mk({ triggerMode: 'snap', requireAudio: false, audioLive: true, spike: true });
+run(t.d, []);     check('audio-confirm OFF + spike, no hand does NOT vanish', t.fired() === 0);
+t = mk({ triggerMode: 'snap', requireAudio: true, audioLive: false, spike: true });
+run(t.d, []);     check('mic not attached + spike does NOT vanish', t.fired() === 0);
+
+// real gesture: pinch (d<=0.42) then fast release (d>=0.46), mic silent
+t = mk({ triggerMode: 'snap', requireAudio: true, audioLive: true, spike: false });
+t.d.lastAudioLevel = 0; t.d._detectAudioTransient = function () { this.lastAudioLevel = 0; return false; };
+const T = 200000;
+for (let i = 0; i < 12; i++) t.d.update(new Uint8ClampedArray(16), null, 2, 2, T - 480 + i * 40, [{ pinchDist: 0.9, palmX: .5, palmY: .5 }]);
+t.d.update(new Uint8ClampedArray(16), null, 2, 2, T, [{ pinchDist: 0.9, palmX: .5, palmY: .5 }]);
+t.d.update(new Uint8ClampedArray(16), null, 2, 2, T + 40, [{ pinchDist: 0.2, palmX: .5, palmY: .5 }]);
+t.d.update(new Uint8ClampedArray(16), null, 2, 2, T + 80, [{ pinchDist: 0.2, palmX: .5, palmY: .5 }]);
+t.d.update(new Uint8ClampedArray(16), null, 2, 2, T + 120, [{ pinchDist: 0.9, palmX: .5, palmY: .5 }]);
+check('real pinch-release DOES vanish', t.fired() === 1);
+
+// --- hand-tracking false positives recorded from a live Meet call (audio confirm OFF, hand always in view) ---
+const quiet = (o) => { const x = mk(o); x.d._detectAudioTransient = function () { this.lastAudioLevel = 0; return false; }; return x; };
+const feed = (x, seq, t0 = 300000) => seq.forEach(([dist, px, py], i) =>
+  x.d.update(new Uint8ClampedArray(16), null, 2, 2, t0 + i * 100, [{ pinchDist: dist, palmX: px, palmY: py }]));
+const off = { triggerMode: 'snap', requireAudio: false, audioLive: false, spike: false };
+
+t = quiet(off);   // curled hand reads "pinched" (0.2-0.35) for 5s, then the hand opens
+feed(t, [...Array(50).fill([0.27, .48, .56]), [0.9, .48, .56], [0.9, .48, .56]]);
+check('resting pinched-looking hand does NOT vanish', t.fired() === 0);
+
+t = quiet(off);   // tracker loses + re-finds the hand: palm jumps, distance leaps 0.43 -> 0.94
+feed(t, [...Array(20).fill([0.27, .48, .56]), [0.43, .67, .52], [0.94, .63, .52], [0.91, .63, .51]]);
+check('tracker jump (palm teleport) does NOT vanish', t.fired() === 0);
+
+t = quiet(off);   // open hand, quick pinch, fast release, palm still = genuine snap
+feed(t, [...Array(6).fill([0.9, .5, .5]), [0.25, .5, .5], [0.25, .5, .5], [0.9, .5, .5]]);
+check('genuine snap (open -> pinch -> fast release, palm still) DOES vanish', t.fired() === 1);
+
+t = quiet(off);   // same finger motion but the whole hand moved 0.15: waving, not snapping
+feed(t, [...Array(6).fill([0.9, .5, .5]), [0.25, .5, .5], [0.25, .55, .5], [0.9, .65, .5]]);
+check('pinch-release while hand sweeps across frame does NOT vanish', t.fired() === 0);
+
+
+t = quiet(off);   // hand moving around while talking (open, drifting 0.05/frame), then a quick pinch-release
+feed(t, [...Array.from({ length: 8 }, (_, i) => [0.9, .3 + i * 0.05, .5]), [0.25, .66, .5], [0.25, .66, .5], [0.9, .66, .5]]);
+check('moving hand then pinch-release does NOT vanish', t.fired() === 0);
+
+t = quiet(off);   // hand only just appeared (open < 350ms) then pinch-release
+feed(t, [[0.9, .5, .5], [0.9, .5, .5], [0.25, .5, .5], [0.25, .5, .5], [0.9, .5, .5]]);
+check('hand open < 0.35s then snap does NOT vanish', t.fired() === 0);
+
+t = quiet(off);   // one-frame dip below pinch threshold = tracker jitter
+feed(t, [...Array(6).fill([0.9, .5, .5]), [0.25, .5, .5], [0.9, .5, .5]]);
+check('one-frame pinch dip does NOT vanish', t.fired() === 0);
+
+
+// ---- Clap / Sound mode: a deliberate DOUBLE clap only ----
+const clapRun = (times) => {
+  const x = mk({ triggerMode: 'sound', requireAudio: true, audioLive: true, spike: false });
+  let now = 0;
+  x.d._detectAudioTransient = function (n) { return times.some(c => Math.abs(n - (500000 + c)) < 20); };
+  for (let c = 0; c <= 2600; c += 20) { now = 500000 + c; x.d.update(new Uint8ClampedArray(16), null, 2, 2, now, [], false); }
+  return x.fired();
+};
+check('single clap/sound spike does NOT vanish', clapRun([200]) === 0);
+check('double clap (300 ms apart) DOES vanish', clapRun([200, 500]) === 1);
+check('two spikes 40 ms apart (one clap + echo) do NOT vanish', clapRun([200, 240]) === 0);
+check('two claps 1.3 s apart do NOT vanish', clapRun([200, 1500]) === 0);
+check('three claps do not double fire', clapRun([200, 500, 800]) === 1);
+
+// ---- Hand Wave mode: open palm swinging side to side ----
+const waveRun = (frames, handsLive = true) => {
+  const x = mk({ triggerMode: 'wave', requireAudio: false, audioLive: false, spike: false });
+  frames.forEach((h, i) => x.d.update(new Uint8ClampedArray(16).map(() => Math.random() * 255), null, 2, 2, 600000 + i * 50, h, handsLive));
+  return x.fired();
+};
+const sweep = (n, amp, dist = 0.9) => Array.from({ length: n }, (_, i) => [{ pinchDist: dist, palmX: .5 + amp * Math.sin(i * 0.9), palmY: .5 }]);
+check('open hand waving side to side DOES vanish', waveRun(sweep(30, 0.12)) === 1);
+check('open hand held still does NOT vanish', waveRun(sweep(30, 0)) === 0);
+check('tiny hand jitter does NOT vanish', waveRun(sweep(30, 0.01)) === 0);
+check('whole-frame motion with NO hand (walking/shifting) does NOT vanish', waveRun(Array.from({ length: 30 }, () => [])) === 0);
+check('closed/pinched hand moving side to side does NOT vanish', waveRun(sweep(30, 0.12, 0.2)) === 0);
+check('one sweep in a single direction does NOT vanish', waveRun(Array.from({ length: 12 }, (_, i) => [{ pinchDist: .9, palmX: .3 + i * 0.03, palmY: .5 }])) === 0);
+check('hand raised up and down (vertical) does NOT vanish', waveRun(Array.from({ length: 30 }, (_, i) => [{ pinchDist: .9, palmX: .5, palmY: .5 + .12 * Math.sin(i * 0.9) }])) === 0);
+
+t = mk({ triggerMode: 'manual', requireAudio: true, audioLive: true, spike: true });
+run(t.d, rest);   check("'manual' mode never auto-fires", t.fired() === 0);
+
+document.getElementById('out').textContent = res.join('\n') + '\n' + (res.some(r => r.startsWith('FAIL')) ? 'RESULT: FAIL' : 'RESULT: ALL PASS');
+</script>
