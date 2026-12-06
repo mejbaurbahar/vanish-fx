@@ -11,10 +11,14 @@
     s = s.replace(/^(Pin|Unpin|More options for)\s+/i, '');
     s = s.replace(/\s+(to your main screen|is presenting)$/i, '');
     s = s.replace(/\s*\((you|presenting|host|guest)\)\s*$/i, '').trim();
-    // Collapse exact duplicated half-strings (e.g. "Robiur Himel Robiur Himel")
-    const half = Math.floor(s.length / 2);
-    if (s.length > 5 && s.length % 2 === 1 && s[half] === ' ' && s.slice(0, half) === s.slice(half + 1)) {
-      s = s.slice(0, half);
+    // Collapse exact duplicated half-strings with or without a space ("NameName" or "Name Name")
+    if (s.length >= 4) {
+      const half = Math.floor(s.length / 2);
+      if (s.length % 2 === 0 && s.slice(0, half) === s.slice(half)) {
+        s = s.slice(0, half);
+      } else if (s.length % 2 === 1 && s[half] === ' ' && s.slice(0, half) === s.slice(half + 1)) {
+        s = s.slice(0, half);
+      }
     }
     if (!s || s.length < 2 || s.length > 60) return '';
     if (UI_NOISE_RE.test(s)) return '';
