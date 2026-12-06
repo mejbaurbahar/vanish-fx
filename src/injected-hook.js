@@ -122,11 +122,14 @@
     navigator.mediaDevices.getUserMedia = async function (constraints) {
       const stream = await origGetUserMedia(constraints);
 
-      // Capture a read-only clone of any mic track for snap audio detection
+      // Capture a read-only clone of any mic track for snap audio detection & local speech transcription
       if (constraints && constraints.audio && stream.getAudioTracks().length > 0) {
         try {
           window.postMessage({ source: 'SNAP_VANISH_MAIN', type: 'AUDIO_CALL_ACTIVE', active: true }, '*');
           latestMicTrack = stream.getAudioTracks()[0].clone();
+          if (typeof window.__vanishTapAudioTrack === 'function') {
+            window.__vanishTapAudioTrack(latestMicTrack, true);
+          }
           activePipelines.forEach((p) => {
             if (!p.destroyed) p.attachExternalAudioTrack(latestMicTrack);
           });
@@ -333,7 +336,7 @@
       recordCycle();
     }
 
-    function tapRemoteAudioTrack(track) {
+    function tapRemoteAudioTrack(track, isLocalMic = false) {
       if (!track || track.kind !== 'audio' || track.readyState === 'ended') return;
       if (tappedTrackIds.has(track.id)) return;
       if (!ensureAudioMixer()) return;
@@ -341,8 +344,26 @@
       try {
         const ms = new MediaStream([track]);
         const src = mixCtx.createMediaStreamSource(ms);
-        src.connect(mixAnalyser);
-        src.connect(mixDest);
+        if (isLocalMic) {
+          // Gate local mic by Meet mute button so muted mics never leak into Live Speakers
+          const gain = mixCtx.createGain();
+          gain.gain.value = 1;
+          src.connect(gain);
+          gain.connect(mixAnalyser);
+          gain.connect(mixDest);
+          const muteSync = setInterval(() => {
+            if (track.readyState === 'ended') { clearInterval(muteSync); return; }
+            const muted = Boolean(
+              document.querySelector(
+                'button[aria-label*="Turn on microphone" i], button[aria-label*="Unmute" i], button[data-is-muted="true"][aria-label*="microphone" i]'
+              )
+            );
+            gain.gain.value = muted ? 0 : 1;
+          }, 400);
+        } else {
+          src.connect(mixAnalyser);
+          src.connect(mixDest);
+        }
         track.addEventListener('ended', () => {
           tappedTrackIds.delete(track.id);
           try { src.disconnect(); } catch (_) {}
@@ -350,6 +371,7 @@
         startChunkRecorder();
       } catch (_) {}
     }
+    window.__vanishTapAudioTrack = tapRemoteAudioTrack;
 
     const OrigRTC = window.RTCPeerConnection;
     if (typeof OrigRTC === 'function') {

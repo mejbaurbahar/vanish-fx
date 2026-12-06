@@ -228,7 +228,6 @@
 
     _scanCaptions() {
       if (!this.enabled || !this.canAsk) return;
-      if (this.listenLang && this.listenLang.startsWith('bn')) return; // Use WebRTC Bangla audio transcription instead of garbled English Meet captions
       const cap = this._extractLatestCaption();
       if (!cap || !cap.text || cap.text === this.lastSeenText) return;
       this.lastSeenText = cap.text;
