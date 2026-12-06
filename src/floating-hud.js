@@ -329,7 +329,7 @@
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
           <div class="copilot-head" id="copilotDragHead" title="Drag AI Hub">
-            <span>🤖 AI MEETING HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
+            <span>🤖 AI MEETING HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="copilotLangBadge" style="color:#fbbf24;font-weight:700;margin-left:4px;">🌐 Auto</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
             <div class="hub-tabs">
               <button type="button" class="hub-tab active" data-hubtab="ai">🧠 Live AI</button>
               <button type="button" class="hub-tab" data-hubtab="att">👥 Attendance</button>
@@ -1031,7 +1031,7 @@
       const meta = document.createElement('div');
       meta.className = 'tx-meta';
       const sp = document.createElement('span');
-      sp.textContent = item.speaker || 'Speaker';
+      sp.textContent = `${item.speaker || 'Speaker'}${item.lang ? ` · ${item.lang}` : ''}`;
       const tm = document.createElement('span');
       tm.style.color = '#64748b';
       tm.textContent = item.time || '';
@@ -1154,14 +1154,16 @@
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
       copilotListener = new window.__VanishCopilotListener(
         (qText, speaker) => askCopilot(speaker && speaker !== 'Speaker' ? `${speaker} asked: ${qText}` : qText, 'ASK', true),
-        (lines) => {
+        (lines, detectedLang) => {
           const badge = shadow && shadow.getElementById('copilotTranscriptCount');
           if (badge) badge.textContent = `🎙️ ${lines.length}`;
+          const langBadge = shadow && shadow.getElementById('copilotLangBadge');
+          if (langBadge && detectedLang) langBadge.textContent = `🌐 ${detectedLang}`;
           renderTranscriptPane(lines);
         },
-        (tx) => {
+        (tx, detectedLang) => {
           askCopilot(
-            `Based on what others said in this meeting, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx}`,
+            `Based on what others said in this meeting${detectedLang ? ` (speaking ${detectedLang})` : ''}, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx}`,
             'ASK_COACH',
             true
           );
@@ -1239,6 +1241,7 @@
       type: msgType,
       question,
       transcript: tx,
+      detectedLang: copilotListener && copilotListener.detectedLang ? copilotListener.detectedLang : '',
       history: msgType === 'ASK' ? copilotHistory.slice(-3) : [],
       auto: Boolean(isAuto),
     });

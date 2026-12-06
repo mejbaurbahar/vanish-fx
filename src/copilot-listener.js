@@ -9,6 +9,24 @@
   const QUESTION_START_RE =
     /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
+  function detectSpokenLanguage(text) {
+    const s = (text || '').trim();
+    if (!s) return 'English';
+    if (/[\u0980-\u09FF]/.test(s)) return 'Bengali (বাংলা)';
+    if (/[\u0900-\u097F]/.test(s)) return 'Hindi (हिन्दी)';
+    if (/[\u0600-\u06FF]/.test(s)) return 'Arabic (العربية)';
+    if (/[\u4E00-\u9FFF]/.test(s)) return 'Chinese (中文)';
+    if (/[\u3040-\u30FF]/.test(s)) return 'Japanese (日本語)';
+    if (/[\uAC00-\uD7AF]/.test(s)) return 'Korean (한국어)';
+    if (/[\u0400-\u04FF]/.test(s)) return 'Russian';
+    if (/\b(kemon|ki korbo|tumi|apni|bhai|korchi|bolen|kothay|keno|amar|tomar|ami|hobe|na|ache)\b/i.test(s)) {
+      return 'Banglish / Bengali';
+    }
+    if (/\b(cómo|qué|por qué|cuándo|dónde|gracias|buenos días)\b/i.test(s)) return 'Spanish';
+    if (/\b(bonjour|merci|comment|pourquoi|quand|où|avec)\b/i.test(s)) return 'French';
+    return 'English';
+  }
+
   class MeetingCopilotListener {
     constructor(onQuestion, onTranscript, onCoach) {
       this.onQuestion = onQuestion;
@@ -22,6 +40,7 @@
       this.lastAskedAt = 0;
       this.lastCoachAt = 0;
       this.lastCoachLen = 0;
+      this.detectedLang = 'English';
       this.transcript = [];
       this.settleTimer = null;
       this.coachTimer = null;
@@ -36,14 +55,17 @@
       const prev = this.transcript[this.transcript.length - 1];
       if (prev && prev.text === clean && prev.speaker === cleanSpeaker) return;
       const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const lang = detectSpokenLanguage(clean);
+      this.detectedLang = lang;
       if (prev && prev.speaker === cleanSpeaker && clean.startsWith(prev.text)) {
         prev.text = clean;
+        prev.lang = lang;
       } else {
-        this.transcript.push({ time: stamp, speaker: cleanSpeaker, text: clean });
+        this.transcript.push({ time: stamp, speaker: cleanSpeaker, text: clean, lang });
         if (this.transcript.length > 160) this.transcript.shift();
       }
       if (typeof this.onTranscript === 'function') {
-        this.onTranscript(this.transcript);
+        this.onTranscript(this.transcript, this.detectedLang);
       }
       this._scheduleAutoCoach();
     }
@@ -51,18 +73,18 @@
     _scheduleAutoCoach() {
       if (!this.enabled || !this.canAsk || typeof this.onCoach !== 'function') return;
       const totalChars = this.transcript.reduce((sum, e) => sum + e.text.length, 0);
-      if (totalChars - this.lastCoachLen < 110) return;
+      if (totalChars - this.lastCoachLen < 70) return;
       clearTimeout(this.coachTimer);
       this.coachTimer = setTimeout(() => {
         if (!this.enabled || !this.canAsk) return;
         const now = Date.now();
         if (now - this.lastCoachAt < 25000 || now - this.lastAskedAt < 10000) return;
         const latestTotal = this.transcript.reduce((sum, e) => sum + e.text.length, 0);
-        if (latestTotal - this.lastCoachLen < 110) return;
+        if (latestTotal - this.lastCoachLen < 70) return;
         this.lastCoachAt = now;
         this.lastCoachLen = latestTotal;
-        this.onCoach(this.getTranscriptText().slice(-2400));
-      }, 3800);
+        this.onCoach(this.getTranscriptText().slice(-2400), this.detectedLang);
+      }, 2800);
     }
 
     getTranscriptText() {

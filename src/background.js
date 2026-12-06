@@ -164,7 +164,9 @@ chrome.runtime.onConnect.addListener((port) => {
     const langRule =
       answerLang && answerLang !== 'auto'
         ? `Reply strictly in ${answerLang}.`
-        : 'Reply in the exact same language as the question.';
+        : msg.detectedLang
+          ? `Detected meeting language: ${msg.detectedLang}. Reply in the exact same language as the speaker (${msg.detectedLang}).`
+          : 'Reply in the exact same language as the question.';
 
     const isScreen = msg.type === 'ASK_SCREEN';
     const isNotes = msg.type === 'ASK_NOTES';
@@ -234,14 +236,14 @@ chrome.runtime.onConnect.addListener((port) => {
         }
         contents.push({ role: 'user', parts });
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(activeKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(activeKey)}`,
           {
             method: 'POST',
             signal: activeController.signal,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents,
-              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 520 : isScreen ? 360 : isCoach ? 340 : 260 },
+              generationConfig: { temperature: 0.25, maxOutputTokens: isNotes ? 650 : isScreen ? 460 : isCoach ? 440 : 340 },
             }),
           }
         );
@@ -250,9 +252,9 @@ chrome.runtime.onConnect.addListener((port) => {
           const rawMsg = (errBody.error && errBody.error.message) || `Gemini HTTP ${res.status}`;
           if (res.status === 429 || res.status === 503) {
             providerCooldownUntil.gemini = Date.now() + 15000;
-            return { retryable: true, status: res.status, delayMs: getRetryDelayMs(res), error: `Gemini rate limit (${res.status}): ${rawMsg}` };
+            return { retryable: true, status: res.status, delayMs: getRetryDelayMs(res), error: `Gemini rate limit (${res.status}).` };
           }
-          return { retryable: false, error: rawMsg };
+          return { retryable: res.status >= 500 || res.status === 404, error: rawMsg };
         }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
