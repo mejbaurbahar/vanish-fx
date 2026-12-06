@@ -270,24 +270,24 @@
         .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
         .copilot-card {
           display: none;
-          margin-bottom: 10px;
-          width: min(760px, calc(100vw - 24px));
+          margin-bottom: 8px;
+          width: min(820px, calc(100vw - 24px));
           max-width: calc(100vw - 24px);
           box-sizing: border-box;
           background: #eef0ff;
           color: #0b0b12;
           border: 1.5px solid #0b0b12;
           border-radius: 18px;
-          padding: 10px 12px;
+          padding: 8px 10px;
           box-shadow: 3px 4px 0 #0b0b12;
           flex-direction: column;
-          gap: 8px;
+          gap: 6px;
         }
         .two-col-grid {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          gap: 8px;
-          align-items: start;
+          grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+          gap: 7px;
+          align-items: stretch;
         }
         @media (max-width: 640px) { .two-col-grid { grid-template-columns: 1fr; } }
         .copilot-card .feat-card,
@@ -423,9 +423,9 @@
         .glass-ui .copilot-card .badge.ok { background: #d9ff4e; color: #0b0b12; }
         .glass-ui .copilot-card .key-btn { background: #d9ff4e; color: #0b0b12; }
         .feat-card {
-          display: flex; flex-direction: column; gap: 7px;
+          display: flex; flex-direction: column; gap: 5px;
           background: #ffffff; border: 1.5px solid #0b0b12;
-          border-radius: 12px; padding: 8px 10px; box-shadow: 1px 2px 0 #0b0b12;
+          border-radius: 12px; padding: 6px 8px; box-shadow: 1px 2px 0 #0b0b12;
         }
         .feat-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(148,163,184,0.45); padding-bottom: 4px; }
         .feat-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #0b0b12; }
