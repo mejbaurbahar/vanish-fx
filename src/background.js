@@ -80,7 +80,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg) return;
   if (msg.type === 'TRANSCRIBE_AUDIO') {
     const now = Date.now();
-    if (now - lastAudioTxAt < 4800) {
+    if (now - lastAudioTxAt < 7500 || providerCooldownUntil.gemini > now) {
       sendResponse({ ok: false, skipped: true });
       return true;
     }
