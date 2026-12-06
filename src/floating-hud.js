@@ -540,8 +540,12 @@
           </div>
           <div class="hub-panel active" data-hubpanel="cam">
             <div class="d-head" style="cursor:default;">
-              <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span></div>
-              <div class="sensors" style="padding:4px 8px;gap:8px;flex:1;max-width:260px;margin:0 8px;">
+              <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">
+                Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span>
+                <button type="button" class="btn btn-snap" id="hudSnapBtn" style="padding:3px 9px;font-size:10px;">🫰 <span>Snap</span></button>
+                <button type="button" class="btn btn-pose" id="hudPoseBtn" style="padding:3px 9px;font-size:10px;">∞ <span>Pose</span></button>
+              </div>
+              <div class="sensors" style="padding:4px 8px;gap:8px;flex:1;max-width:220px;margin:0 8px;">
                 <div class="sensor-item">
                   <span id="hudHandIcon">✋</span>
                   <span id="hudHandText">No hand</span>
@@ -758,10 +762,10 @@
             <span class="dot" id="hudDot"></span>
             <span id="hudStatus">VANISH</span>
           </div>
-          <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>Snap</span></button>
-          <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>Pose</span></button>
-          <button type="button" class="btn" id="hudCopilotBtn" title="Open AI Meeting Hub" style="background:#0ea5e9;color:#fff;">🤖 <span>AI</span></button>
-          <button type="button" class="btn-icon" id="hudGearBtn" title="Setup &amp; Settings" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⚙ <span>Setup</span></button>
+          <button type="button" class="btn btn-snap" id="hudCamBtn" title="Open Camera &amp; FX">🫰 <span>Camera &amp; FX</span></button>
+          <button type="button" class="btn btn-pose" id="hudCopilotBtn" title="Open Live AI">🧠 <span>Live AI</span></button>
+          <button type="button" class="btn" id="hudAttBtn" title="Open Attendance" style="background:#0ea5e9;color:#fff;">👥 <span>Attendance</span></button>
+          <button type="button" class="btn-icon" id="hudGearBtn" title="Open Setting" style="width:auto;padding:0 9px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⚙ <span>Setting</span></button>
           <a class="btn-icon" id="hudHomeBtn" href="https://vanish.sqatesting.com/" target="_blank" rel="noopener noreferrer" title="Visit Vanish FX Website" style="text-decoration:none;">🏠</a>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
@@ -786,15 +790,15 @@
       shadow.querySelectorAll('.hub-panel').forEach((p) => p.classList.toggle('active', p.dataset.hubpanel === tabName));
       keepHostInViewport();
     }
-    q('hudGearBtn').addEventListener('click', () => {
+    function toggleHubTab(tabName) {
       const isOpen = q('copilotCard').classList.contains('open');
-      const isCfg = shadow.querySelector('.hub-tab[data-hubtab="cfg"]')?.classList.contains('active');
-      if (isOpen && isCfg) {
-        q('copilotCard').classList.remove('open');
-      } else {
-        openHubTab('cfg');
-      }
-    });
+      const isSame = shadow.querySelector(`.hub-tab[data-hubtab="${tabName}"]`)?.classList.contains('active');
+      if (isOpen && isSame) q('copilotCard').classList.remove('open');
+      else openHubTab(tabName);
+    }
+    if (q('hudCamBtn')) q('hudCamBtn').addEventListener('click', () => toggleHubTab('cam'));
+    if (q('hudAttBtn')) q('hudAttBtn').addEventListener('click', () => toggleHubTab('att'));
+    q('hudGearBtn').addEventListener('click', () => toggleHubTab('cfg'));
     q('hudMinBtn').addEventListener('click', () => {
       const isMin = q('wrap').classList.toggle('minimized');
       q('hudMinBtn').textContent = isMin ? '⤢' : '_';
