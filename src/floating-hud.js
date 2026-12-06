@@ -435,16 +435,16 @@
         .hub-tabs { display: inline-flex; gap: 4px; background: #1e293b; padding: 2px; border-radius: 8px; border: 1px solid #334155; }
         .hub-tab { background: transparent; color: #94a3b8; border: 0; border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
         .hub-tab.active { background: #38bdf8; color: #0b0b12; }
-        .hub-panel { display: none; flex-direction: column; gap: 8px; }
+        .hub-panel { display: none; flex-direction: column; gap: 8px; min-height: 305px; }
         .hub-panel.active { display: flex; }
         .copilot-split { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 8px; }
         @media (max-width: 540px) { .copilot-split { grid-template-columns: 1fr; } }
-        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; min-height: 200px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; height: 225px; overflow-y: auto; overscroll-behavior: contain; }
         .tx-pane-title { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
         .tx-line { font-size: 11px; line-height: 1.35; color: #cbd5e1; padding: 4px 6px; border-radius: 6px; background: rgba(30, 41, 59, 0.55); cursor: pointer; border-left: 2px solid #475569; }
         .tx-line:hover { border-left-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
         .tx-meta { font-size: 9.5px; font-weight: 800; color: #38bdf8; display: flex; justify-content: space-between; gap: 4px; }
-        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 200px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; height: 225px; overflow-y: auto; overscroll-behavior: contain; }
         .att-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
         .att-table th { text-align: left; color: #94a3b8; font-weight: 800; padding: 4px 5px; border-bottom: 1px solid #334155; font-size: 9.5px; text-transform: uppercase; }
         .att-table td { padding: 5px; border-bottom: 1px solid #1e293b; color: #e2e8f0; vertical-align: middle; }
@@ -525,12 +525,15 @@
           <div class="hub-panel" data-hubpanel="att">
             <div class="copilot-actions" style="justify-content:space-between;align-items:center;">
               <span id="attSummaryLine" style="font-size:10.5px;font-weight:700;color:#cbd5e1;">Tracking participants...</span>
-              <div style="display:flex;gap:5px;">
+              <div style="display:flex;gap:5px;align-items:center;">
+                <button type="button" class="copilot-chip" id="attPrevBtn">◀</button>
+                <span id="attPageLabel" style="font-size:10px;font-weight:800;">1/1</span>
+                <button type="button" class="copilot-chip" id="attNextBtn">▶</button>
                 <button type="button" class="copilot-chip" id="attCopyBtn">📋 Copy</button>
                 <button type="button" class="copilot-chip" id="attCsvBtn" style="color:#4ade80;">📥 Export CSV</button>
               </div>
             </div>
-            <div class="att-wrap" style="max-height:260px;overflow-y:auto;border-radius:10px;padding:4px;">
+            <div class="att-wrap" style="height:265px;overflow-y:auto;border-radius:10px;padding:4px;">
               <table class="att-table">
                 <thead>
                   <tr><th>Participant</th><th>Status</th><th>Joined</th><th>Left</th><th>Rejoins</th><th>Total</th></tr>
@@ -866,6 +869,16 @@
         shadow.querySelectorAll('.hub-panel').forEach((p) => p.classList.toggle('active', p.dataset.hubpanel === t));
         keepHostInViewport();
       });
+    });
+    q('attPrevBtn').addEventListener('click', () => {
+      if (attPage > 0) {
+        attPage -= 1;
+        if (attendanceTracker) renderAttendance(attendanceTracker.getSummary());
+      }
+    });
+    q('attNextBtn').addEventListener('click', () => {
+      attPage += 1;
+      if (attendanceTracker) renderAttendance(attendanceTracker.getSummary());
     });
     q('attCopyBtn').addEventListener('click', () => {
       if (!attendanceTracker) return;
@@ -1239,6 +1252,8 @@
 
   let lastTxSig = '';
   let hasAutoScrolledTx = false;
+  let attPage = 0;
+  const ATT_PAGE_SIZE = 10;
 
   function renderTranscriptPane(lines) {
     if (!shadow) return;
@@ -1310,12 +1325,22 @@
     const badge = shadow.getElementById('attCountBadge');
     const sumLine = shadow.getElementById('attSummaryLine');
     const tbody = shadow.getElementById('attTableBody');
+    const pageLabel = shadow.getElementById('attPageLabel');
+    const prevBtn = shadow.getElementById('attPrevBtn');
+    const nextBtn = shadow.getElementById('attNextBtn');
     if (badge) badge.textContent = `👥 ${summary.presentCount}/${summary.totalCount}`;
     if (sumLine) sumLine.textContent = `${summary.presentCount} in call · ${summary.totalCount} total tracked`;
+    const totalPages = Math.max(1, Math.ceil(summary.list.length / ATT_PAGE_SIZE));
+    if (attPage >= totalPages) attPage = totalPages - 1;
+    if (attPage < 0) attPage = 0;
+    if (pageLabel) pageLabel.textContent = `${attPage + 1}/${totalPages}`;
+    if (prevBtn) prevBtn.disabled = attPage === 0;
+    if (nextBtn) nextBtn.disabled = attPage >= totalPages - 1;
     if (!tbody) return;
     if (summary.list.length === 0) return;
+    const pageItems = summary.list.slice(attPage * ATT_PAGE_SIZE, (attPage + 1) * ATT_PAGE_SIZE);
     tbody.innerHTML = '';
-    for (const r of summary.list) {
+    for (const r of pageItems) {
       const tr = document.createElement('tr');
       const tdName = document.createElement('td');
       tdName.style.fontWeight = '700';

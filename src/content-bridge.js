@@ -16,6 +16,9 @@
     autoFrame: false,
     laserPointer: false,
     presenterName: '',
+    aiCopilotEnabled: false,
+    listenLang: 'auto',
+    answerLang: 'auto',
   };
 
   let latestState = {
