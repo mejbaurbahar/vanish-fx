@@ -1,0 +1,27 @@
+{
+  "name": "Vanish FX \u2013 AI Camera Effects",
+  "short_name": "Vanish FX",
+  "description": "On-device AI camera effects for browser video calls.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#101322",
+  "theme_color": "#101322",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
