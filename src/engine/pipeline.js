@@ -420,8 +420,8 @@
               this._emitState();
             }
           } else if (this.state === 'vanished') {
-            // Strict 100% disappearance: NEVER draw live video while vanished
-            this.bgModel.drawEmptyRoom(this.ctx, this.width, this.height);
+            // Keep live room background crisp & alive; replace ONLY the person silhouette smartly
+            this.bgModel.drawSmartEmptyRoom(this.ctx, this.video, this.width, this.height, frameInfo);
           } else if (this.state === 'returning') {
             const p = 1 - Math.min(1, (now - this.transitionStart) / durationMs);
             this.dust.render(this.ctx, this.width, this.height, this.bgModel, p, this.settings.dustDirection);

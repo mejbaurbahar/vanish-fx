@@ -39,6 +39,14 @@
       this.lastSegSentAt = 0;
       this.segSeq = 0;
 
+      // Pre-allocated canvases for smart live-background vanish compositing
+      this._smartMaskCanvas = document.createElement('canvas');
+      this._smartMaskCanvas.width = procW;
+      this._smartMaskCanvas.height = procH;
+      this._smartMaskCtx = this._smartMaskCanvas.getContext('2d');
+      this._smartPatchCanvas = document.createElement('canvas');
+      this._smartPatchCtx = this._smartPatchCanvas.getContext('2d');
+
       // Auto + Manual Clean Room Capture (full-resolution temporal median plate)
       this.cleanCaptureActive = false;
       this.autoCleanDone = false;
@@ -818,6 +826,12 @@
             out[p + 2] = liveData[p + 2];
             out[p + 3] = 255;
             known[fi] = 1;
+          } else if (fullAtlasInit[fi]) {
+            out[p] = atlas[p];
+            out[p + 1] = atlas[p + 1];
+            out[p + 2] = atlas[p + 2];
+            out[p + 3] = 255;
+            known[fi] = 1;
           } else {
             out[p + 3] = 255;
             known[fi] = 0;
@@ -1012,6 +1026,68 @@
       targetCtx.imageSmoothingQuality = 'high';
       // Keep empty room rock-steady (no optical-flow jitter/jumping)
       targetCtx.drawImage(this.bgCanvas, 0, 0, width, height);
+      targetCtx.restore();
+    }
+
+    /**
+     * Vanishes ONLY the person smartly while keeping the live room background 100% crisp and alive.
+     */
+    drawSmartEmptyRoom(targetCtx, videoEl, width, height, frameInfo) {
+      if (!this.mlReady || !videoEl || !frameInfo || !frameInfo.softAlpha) {
+        this.drawEmptyRoom(targetCtx, width, height);
+        return;
+      }
+      const { procW, procH, mlMask } = this;
+      const alpha = frameInfo.softAlpha;
+
+      // 1. Draw the live room background untouched
+      targetCtx.save();
+      targetCtx.drawImage(videoEl, 0, 0, width, height);
+
+      // 2. Build tight feathered mask covering ONLY the person silhouette (+1px anti-halo)
+      if (!this._smartMaskImg) {
+        this._smartMaskImg = this._smartMaskCtx.createImageData(procW, procH);
+      }
+      const md = this._smartMaskImg.data;
+      for (let y = 0; y < procH; y++) {
+        const row = y * procW;
+        for (let x = 0; x < procW; x++) {
+          const i = row + x;
+          let a = Math.max(alpha[i], mlMask[i] > 0.12 ? mlMask[i] : 0);
+          // 1px soft max-filter to seal hairline fringe without eating background
+          if (a < 0.85) {
+            const nMax = Math.max(
+              x > 0 ? alpha[i - 1] : 0,
+              x < procW - 1 ? alpha[i + 1] : 0,
+              y > 0 ? alpha[i - procW] : 0,
+              y < procH - 1 ? alpha[i + procW] : 0
+            );
+            a = Math.max(a, nMax * 0.85);
+          }
+          const p = i * 4;
+          md[p] = 255;
+          md[p + 1] = 255;
+          md[p + 2] = 255;
+          md[p + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+        }
+      }
+      this._smartMaskCtx.putImageData(this._smartMaskImg, 0, 0);
+
+      // 3. Extract reconstructed room ONLY inside the person mask and composite over live background
+      if (this._smartPatchCanvas.width !== width || this._smartPatchCanvas.height !== height) {
+        this._smartPatchCanvas.width = width;
+        this._smartPatchCanvas.height = height;
+      }
+      const pctx = this._smartPatchCtx;
+      pctx.clearRect(0, 0, width, height);
+      pctx.imageSmoothingEnabled = true;
+      pctx.imageSmoothingQuality = 'high';
+      pctx.drawImage(this.bgCanvas, 0, 0, width, height);
+      pctx.globalCompositeOperation = 'destination-in';
+      pctx.drawImage(this._smartMaskCanvas, 0, 0, width, height);
+      pctx.globalCompositeOperation = 'source-over';
+
+      targetCtx.drawImage(this._smartPatchCanvas, 0, 0, width, height);
       targetCtx.restore();
     }
   }

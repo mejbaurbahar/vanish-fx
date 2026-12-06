@@ -55,7 +55,7 @@
     geminiApiKey: '',
     grokApiKey: '',
     copilotRole: '',
-    hudTheme: 'solid',
+    hudTheme: 'glass',
     autoSendChat: false,
   };
 
@@ -347,32 +347,33 @@
         .copilot-card .lbl b { background: #d9ff4e; color: #0b0b12; border-color: #0b0b12; }
         .copilot-card.open { display: flex; }
         .glass-ui .pill {
-          background: rgba(15, 23, 42, 0.24);
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(15, 23, 42, 0.18));
           color: #f8fafc;
-          backdrop-filter: blur(28px) saturate(185%);
-          -webkit-backdrop-filter: blur(28px) saturate(185%);
-          border: 1.5px solid rgba(255, 255, 255, 0.34);
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
+          backdrop-filter: blur(38px) saturate(210%);
+          -webkit-backdrop-filter: blur(38px) saturate(210%);
+          border: 1.5px solid rgba(255, 255, 255, 0.38);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 34px rgba(0, 0, 0, 0.24);
         }
         .glass-ui .drag,
         .glass-ui .btn-icon {
           color: #f8fafc;
         }
         .glass-ui .btn-icon {
-          background: rgba(255, 255, 255, 0.14);
-          border-color: rgba(255, 255, 255, 0.3);
+          background: rgba(255, 255, 255, 0.12);
+          border-color: rgba(255, 255, 255, 0.34);
+          backdrop-filter: blur(12px);
         }
         .glass-ui .btn-icon:hover {
           background: #d9ff4e;
           color: #0b0b12;
         }
         .glass-ui .copilot-card {
-          background: rgba(15, 23, 42, 0.26);
+          background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(15, 23, 42, 0.22));
           color: #f8fafc;
-          backdrop-filter: blur(30px) saturate(190%);
-          -webkit-backdrop-filter: blur(30px) saturate(190%);
-          border: 1.5px solid rgba(255, 255, 255, 0.32);
-          box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+          backdrop-filter: blur(42px) saturate(220%);
+          -webkit-backdrop-filter: blur(42px) saturate(220%);
+          border: 1.5px solid rgba(255, 255, 255, 0.38);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 20px 52px rgba(0, 0, 0, 0.3);
         }
         .glass-ui .copilot-card .copilot-head,
         .glass-ui .copilot-card .feat-title,
@@ -391,10 +392,10 @@
         .glass-ui .copilot-card .tx-pane,
         .glass-ui .copilot-card .ai-pane,
         .glass-ui .copilot-card .att-wrap {
-          background: rgba(15, 23, 42, 0.22);
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          backdrop-filter: blur(14px);
-          box-shadow: none;
+          background: rgba(15, 23, 42, 0.12);
+          border: 1px solid rgba(255, 255, 255, 0.24);
+          backdrop-filter: blur(18px);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
         }
         .glass-ui .copilot-card .tx-line { background: rgba(255, 255, 255, 0.08); color: #f8fafc; border-left-color: #38bdf8; }
         .glass-ui .copilot-card .tx-meta { color: #38bdf8; }
@@ -1148,8 +1149,8 @@
     if (!shadow) return;
     const q = (id) => shadow.getElementById(id);
     q('hudEnabled').checked = Boolean(currentCfg.enabled);
-    if (q('hudThemeSelect')) q('hudThemeSelect').value = currentCfg.hudTheme === 'glass' ? 'glass' : 'solid';
-    if (q('wrap')) q('wrap').classList.toggle('glass-ui', currentCfg.hudTheme === 'glass');
+    if (q('hudThemeSelect')) q('hudThemeSelect').value = currentCfg.hudTheme === 'solid' ? 'solid' : 'glass';
+    if (q('wrap')) q('wrap').classList.toggle('glass-ui', currentCfg.hudTheme !== 'solid');
     q('hudAction').value = currentCfg.vanishAction || 'vanish';
     q('hudHotkey').value = currentCfg.hotkey || 'Alt+Shift+S';
     q('hudSens').value = currentCfg.sensitivity;
