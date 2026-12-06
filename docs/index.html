@@ -91,16 +91,18 @@
         "installUrl": "https://vanish.sqatesting.com/download.html",
         "image": "https://vanish.sqatesting.com/assets/og-image.png",
         "screenshot": "https://vanish.sqatesting.com/assets/og-image.png",
-        "softwareVersion": "1.1.0",
-        "keywords": "AI camera effects extension, Google Meet camera effects, Thanos snap webcam effect, webcam pose loop, empty room background effect, privacy-first webcam extension, WebGL2 dust particles",
-        "description": "Vanish FX is a free, 100% on-device AI camera effects browser extension featuring 8,000+ WebGL2 GPU dust particles, 21-point MediaPipe HandLandmarker + acoustic snap fusion, Clean Room Plate reconstruction, and a 3s–10s Pose Loop.",
+        "softwareVersion": "1.1.1",
+        "keywords": "AI camera effects extension, Google Meet camera effects, Thanos snap webcam effect, webcam pose loop, empty room background effect, privacy-first webcam extension, WebGL2 dust particles, AI meeting copilot, meeting attendance tracker",
+        "description": "Vanish FX is a free, 100% on-device AI camera effects & live meeting copilot extension featuring 8,000+ WebGL2 GPU dust particles, Clean Room Plate, 3s–10s Pose Loop, Auto AI Meeting Hub (works with camera off), live speaker language detection, and Meeting Attendance CSV tracking.",
         "featureList": [
           "21-point MediaPipe HandLandmarker + acoustic transient Finger Snap, Clap & Wave detection",
           "8,000+ WebGL2 GPU-instanced dust disintegration and zero-person empty room reconstruction",
           "1-click 3-second temporal median Clean Room Plate",
           "3s–10s Stay-in-Meeting Pose Loop with 850ms cross-fade return",
-          "Private AI Meeting Copilot with OpenAI, Google Gemini & xAI Grok API keys + multi-language voice & Answer In translation",
-          "Screen AI Vision (Alt+Shift+C) & Stealth HUD toggle (Alt+Shift+H) with automatic HUD hiding during screenshots",
+          "Auto-Live AI Meeting Hub (works even with camera off) with live speaker avatars, spoken language detection (English, Bangla, Hindi, Arabic), auto-answers, and smart follow-up question coaching",
+          "Real-Time Meeting Attendance Tracker with 1-second live timer, join/leave/rejoin counts, avatars, and 1-click CSV export",
+          "Free-tier rate-limit retry & cross-provider fallback (Gemini, OpenAI, Grok) plus muted-mic guard",
+          "Solid & Frosted Glassy Screen UI themes, Screen AI Vision (Alt+Shift+C), and Stealth HUD toggle (Alt+Shift+H)",
           "100% on-device camera processing with zero cloud video uploads"
         ],
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -156,7 +158,17 @@
           {
             "@type": "Question",
             "name": "Does Vanish FX work offline?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Yes, for all AI processing. Once installed, the MediaPipe models and WebAssembly runtime are bundled locally inside the extension package, requiring no external AI APIs." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes, for all AI camera processing. Once installed, the MediaPipe models and WebAssembly runtime are bundled locally inside the extension package, requiring no external AI APIs." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Vanish FX AI Meeting Hub work when my camera is off?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The floating HUD and Auto-Live AI Meeting Hub appear on meeting sites even when your camera is turned off, detecting spoken languages (including English, Bengali, Hindi, and Arabic), answering questions, and suggesting smart follow-up questions automatically." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Vanish FX track meeting attendance?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The built-in Attendance tab tracks every participant's join time, leave time, rejoin/leave count, avatar, and live 1-second attended duration, with 1-click Copy and CSV export." }
           },
           {
             "@type": "Question",
@@ -296,16 +308,23 @@
         <div class="pinned-card">
           <span class="card-pin"></span>
           <span class="dog-ear"></span>
-          <div class="stat">FAST ANSWERS</div>
-          <h3>Private AI Helper</h3>
-          <p>Add your own OpenAI, Gemini, or Grok API key to get instant, private answers to meeting questions in any language—or analyze your screen with <code>Alt+Shift+C</code>.</p>
+          <div class="stat">AUTO AI HUB</div>
+          <h3>Live Speakers &amp; AI Coach</h3>
+          <p>Works even with camera off. Auto-detects spoken languages (English, বাংলা, Hindi, Arabic), answers questions, and suggests smart follow-up questions automatically.</p>
+        </div>
+        <div class="pinned-card">
+          <span class="card-pin"></span>
+          <span class="dog-ear"></span>
+          <div class="stat">ATTENDANCE</div>
+          <h3>Join, Leave &amp; CSV Export</h3>
+          <p>Tracks every participant's join time, leave time, rejoin count, avatar, and live 1-second duration—exportable to CSV in 1 click.</p>
         </div>
         <div class="pinned-card">
           <span class="card-pin"></span>
           <span class="dog-ear"></span>
           <div class="stat">100% PRIVATE</div>
-          <h3>Hidden When Sharing Screen</h3>
-          <p>Your floating controls hide automatically whenever you share your screen or take a Screen AI screenshot—or press <code>Alt+Shift+H</code> anytime.</p>
+          <h3>Glassy UI &amp; Screen Stealth</h3>
+          <p>Switch between Solid and Frosted Glassy Screen UI. Floating controls auto-hide during screen shares or press <code>Alt+Shift+H</code> anytime.</p>
         </div>
       </div>
 

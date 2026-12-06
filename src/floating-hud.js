@@ -702,7 +702,6 @@
           <button type="button" class="btn btn-snap" id="hudSnapBtn">🫰 <span>Snap</span></button>
           <button type="button" class="btn btn-pose" id="hudPoseBtn">∞ <span>Pose</span></button>
           <button type="button" class="btn" id="hudCopilotBtn" title="Open AI Meeting Hub" style="background:#0ea5e9;color:#fff;">🤖 <span>AI</span></button>
-          <button type="button" class="btn-icon" id="hudPipBtn" title="Pop-out Mini Controller (Private during share)" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⧉ <span>Mini</span></button>
           <button type="button" class="btn-icon" id="hudGearBtn" title="Setup &amp; Settings" style="width:auto;padding:0 8px;border-radius:999px;font-size:10.5px;display:inline-flex;gap:3px;">⚙ <span>Setup</span></button>
           <button type="button" class="btn-icon btn-min" id="hudMinBtn" title="Minimize">_</button>
         </div>
@@ -719,7 +718,7 @@
     const q = (id) => shadow.getElementById(id);
     q('hudSnapBtn').addEventListener('click', () => postCmd('TOGGLE_SNAP'));
     q('hudPoseBtn').addEventListener('click', () => postCmd('TOGGLE_LOOP'));
-    q('hudPipBtn').addEventListener('click', togglePipController);
+    if (q('hudPipBtn')) q('hudPipBtn').addEventListener('click', togglePipController);
     q('hudCaptureRoom').addEventListener('click', () => postCmd('CAPTURE_CLEAN_ROOM'));
     q('hudGearBtn').addEventListener('click', () => {
       const opening = !q('drawer').classList.contains('open');
