@@ -1285,7 +1285,24 @@
     }
     autoCcAttempted = true;
     ccBtn.click();
-    setTimeout(syncCcChip, 450);
+    setTimeout(() => {
+      const turnOn = document.querySelector('button[aria-label*="Turn on captions" i]');
+      if (turnOn) turnOn.click();
+      setTimeout(() => {
+        const stillOff =
+          !document.querySelector('.a4cQT, .iOzk7, [role="region"][aria-label*="caption" i]') &&
+          ccBtn.getAttribute('aria-pressed') === 'false';
+        if (stillOff && document.body) {
+          document.body.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true })
+          );
+          document.body.dispatchEvent(
+            new KeyboardEvent('keyup', { key: 'c', code: 'KeyC', keyCode: 67, which: 67, bubbles: true })
+          );
+        }
+        syncCcChip();
+      }, 450);
+    }, 350);
   }
 
   function syncCcChip() {
