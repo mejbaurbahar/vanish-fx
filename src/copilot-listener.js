@@ -4,7 +4,15 @@
   window.__VANISH_COPILOT_LISTENER__ = true;
 
   const SYSTEM_NOISE_RE =
-    /^(you have joined|no one else is here|your camera is|your microphone is|your hand is|meeting details|turn on|turn off|leave call|active|vanished|ready|capturing)/i;
+    /^(you have joined|no one else is here|your camera is|your microphone is|your hand is|meeting details|turn on|turn off|leave call|active|vanished|ready|capturing|captions and translation|speech translation|open caption settings|jump to most recent)/i;
+
+  function isMeetingMicMuted() {
+    return Boolean(
+      document.querySelector(
+        'button[aria-label*="Turn on microphone" i], button[aria-label*="Unmute" i], button[data-is-muted="true"][aria-label*="microphone" i], button[data-tid="toggle-mute"][aria-pressed="true"]'
+      )
+    );
+  }
 
   const QUESTION_START_RE =
     /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
@@ -274,7 +282,7 @@
         rec.interimResults = false;
         rec.lang = this.listenLang && this.listenLang !== 'auto' ? this.listenLang : (navigator.language || 'en-US');
         rec.onresult = (ev) => {
-          if (!this.enabled || !this.canAsk) return;
+          if (!this.enabled || !this.canAsk || isMeetingMicMuted()) return;
           const res = ev.results[ev.results.length - 1];
           if (!res || !res.isFinal) return;
           const transcript = (res[0] && res.transcript ? res.transcript : (res[0] && res[0].transcript) || '').trim();
