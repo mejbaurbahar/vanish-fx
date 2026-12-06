@@ -55,6 +55,7 @@
     geminiApiKey: '',
     grokApiKey: '',
     copilotRole: '',
+    hudTheme: 'solid',
   };
 
   let hostEl = null;
@@ -281,6 +282,34 @@
           backdrop-filter: blur(12px);
         }
         .copilot-card.open { display: flex; }
+        .glass-ui .pill {
+          background: rgba(255, 255, 255, 0.56);
+          backdrop-filter: blur(18px) saturate(165%);
+          border-color: rgba(255, 255, 255, 0.55);
+        }
+        .glass-ui .drawer {
+          background: rgba(250, 249, 246, 0.68);
+          backdrop-filter: blur(20px) saturate(165%);
+          border-color: rgba(255, 255, 255, 0.55);
+        }
+        .glass-ui .drawer .room-box,
+        .glass-ui .drawer .sensor-strip,
+        .glass-ui .drawer .mode-card,
+        .glass-ui .drawer select,
+        .glass-ui .drawer input {
+          background: rgba(255, 255, 255, 0.65);
+          backdrop-filter: blur(10px);
+        }
+        .glass-ui .copilot-card {
+          background: rgba(11, 15, 28, 0.56);
+          backdrop-filter: blur(22px) saturate(170%);
+          border-color: rgba(56, 189, 248, 0.65);
+        }
+        .glass-ui .tx-pane,
+        .glass-ui .ai-pane {
+          background: rgba(15, 23, 42, 0.48);
+          backdrop-filter: blur(10px);
+        }
         .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; gap: 6px; }
         .copilot-head:active { cursor: grabbing; }
         .hub-tabs { display: inline-flex; gap: 4px; background: #1e293b; padding: 2px; border-radius: 8px; border: 1px solid #334155; }
@@ -441,6 +470,14 @@
                     <option value="Ctrl+Shift+S">Ctrl+Shift+S</option>
                   </select>
                 </div>
+              </div>
+
+              <div class="field">
+                <span class="lbl">UI Appearance</span>
+                <select id="hudThemeSelect">
+                  <option value="solid">Solid (Default)</option>
+                  <option value="glass">Glassy Screen (Frosted)</option>
+                </select>
               </div>
 
               <div class="row2">
@@ -625,6 +662,10 @@
     });
 
     q('hudEnabled').addEventListener('change', (e) => savePatch({ enabled: e.target.checked }));
+    q('hudThemeSelect').addEventListener('change', (e) => {
+      savePatch({ hudTheme: e.target.value });
+      q('wrap').classList.toggle('glass-ui', e.target.value === 'glass');
+    });
     q('hudAction').addEventListener('change', (e) => savePatch({ vanishAction: e.target.value }));
     q('hudHotkey').addEventListener('change', (e) => savePatch({ hotkey: e.target.value }));
     q('hudFxMode').addEventListener('change', (e) => savePatch({ fxMode: e.target.value }));
@@ -893,6 +934,8 @@
     if (!shadow) return;
     const q = (id) => shadow.getElementById(id);
     q('hudEnabled').checked = Boolean(currentCfg.enabled);
+    if (q('hudThemeSelect')) q('hudThemeSelect').value = currentCfg.hudTheme === 'glass' ? 'glass' : 'solid';
+    if (q('wrap')) q('wrap').classList.toggle('glass-ui', currentCfg.hudTheme === 'glass');
     q('hudAction').value = currentCfg.vanishAction || 'vanish';
     q('hudHotkey').value = currentCfg.hotkey || 'Alt+Shift+S';
     q('hudSens').value = currentCfg.sensitivity;

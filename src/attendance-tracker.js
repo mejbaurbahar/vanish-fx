@@ -7,11 +7,16 @@
     /^(turn on|turn off|more options|audio settings|video settings|share screen|captions|raise hand|leave call|chat with|meeting details|meeting tools|send a reaction|skin tone|you|presentation|presenting|pin|mute|remove|more actions|expand|collapse|\d+)$/i;
 
   function cleanName(raw) {
-    const s = (raw || '').replace(/\s+/g, ' ').trim();
+    let s = (raw || '').split('\n')[0].replace(/\s+/g, ' ').trim();
+    s = s.replace(/\s*\((you|presenting|host|guest)\)\s*$/i, '').trim();
     if (!s || s.length < 2 || s.length > 60) return '';
     if (UI_NOISE_RE.test(s)) return '';
     if (/^[a-z0-9_]+$/i.test(s) && s.includes('_')) return ''; // material icon names like call_end, more_vert
     return s;
+  }
+
+  function canonicalKey(name) {
+    return name.toLowerCase().replace(/[^a-z0-9\u0980-\u09ff\u0900-\u097f\u0600-\u06ff]+/gi, ' ').trim();
   }
 
   function formatDuration(ms) {
@@ -51,34 +56,31 @@
     }
 
     _extractNames() {
-      const found = new Set();
+      const byKey = new Map();
+      const add = (raw) => {
+        const n = cleanName(raw);
+        if (!n) return;
+        const k = canonicalKey(n);
+        if (k && !byKey.has(k)) byKey.set(k, n);
+      };
       // 1. Google Meet tiles & participant list
       document
         .querySelectorAll(
           '[data-participant-id] .zWGUib, [data-participant-id] .XEazBc, [data-requested-participant-id] .zWGUib, [data-self-name], .zWGUib, .cS7aqe, .Kv4Aaf'
         )
-        .forEach((el) => {
-          const n = cleanName(el.getAttribute('data-self-name') || el.textContent);
-          if (n) found.add(n);
-        });
+        .forEach((el) => add(el.getAttribute('data-self-name') || el.textContent));
 
       // 2. Microsoft Teams participant list & tiles
       document
         .querySelectorAll('[data-tid="participant-name"], [data-tid="roster-participant"] span, [data-cid="roster-participant"] span')
-        .forEach((el) => {
-          const n = cleanName(el.textContent);
-          if (n) found.add(n);
-        });
+        .forEach((el) => add(el.textContent));
 
       // 3. Zoom Web participant list & video tiles
       document
         .querySelectorAll('[class*="participants-item__display-name" i], [class*="video-avatar__name" i]')
-        .forEach((el) => {
-          const n = cleanName(el.textContent);
-          if (n) found.add(n);
-        });
+        .forEach((el) => add(el.textContent));
 
-      return Array.from(found);
+      return Array.from(byKey.entries());
     }
 
     scan() {
@@ -91,14 +93,14 @@
 
       const now = Date.now();
       const visible = inCall ? this._extractNames() : [];
-      const visibleSet = new Set(visible);
+      const visibleKeys = new Set(visible.map(([k]) => k));
       let changed = false;
 
-      for (const name of visible) {
-        this.missCounts.set(name, 0);
-        const existing = this.records.get(name);
+      for (const [key, name] of visible) {
+        this.missCounts.set(key, 0);
+        const existing = this.records.get(key);
         if (!existing) {
-          this.records.set(name, {
+          this.records.set(key, {
             name,
             present: true,
             firstJoinedAt: now,
@@ -118,10 +120,10 @@
       }
 
       // Require 2 consecutive misses (4s) before marking Left to avoid UI flicker during layout switches
-      for (const [name, rec] of this.records.entries()) {
-        if (!rec.present || visibleSet.has(name)) continue;
-        const misses = (this.missCounts.get(name) || 0) + 1;
-        this.missCounts.set(name, misses);
+      for (const [key, rec] of this.records.entries()) {
+        if (!rec.present || visibleKeys.has(key)) continue;
+        const misses = (this.missCounts.get(key) || 0) + 1;
+        this.missCounts.set(key, misses);
         if (!inCall || misses >= 2) {
           rec.accumulatedMs += Math.max(0, now - rec.lastJoinedAt);
           rec.present = false;
