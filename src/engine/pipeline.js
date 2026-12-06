@@ -242,9 +242,10 @@
       if (this.state === 'normal' || this.state === 'returning') {
         if (this.lastFrame) {
           this.bgModel.buildEmptyRoom(this.video);
+          // Disintegrate only the participant's soft silhouette, never the room background
           const dustAlpha = new Float32Array(this.bgModel.n);
           for (let i = 0; i < dustAlpha.length; i++) {
-            dustAlpha[i] = Math.max(this.lastFrame.softAlpha[i], this.bgModel.removeMask[i] / 255);
+            dustAlpha[i] = this.lastFrame.softAlpha[i];
           }
           const dustSource =
             this.settings.fxMode && this.settings.fxMode !== 'none' ? this.canvas : this.video;

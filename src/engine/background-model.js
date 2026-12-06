@@ -719,9 +719,11 @@
     _dilateRemoveMask(radius) {
       const { procW, procH, mask, mlMask, mlReady, removeMask } = this;
       for (let i = 0; i < this.n; i++) {
-        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.03) ? 255 : 0;
+        removeMask[i] = mask[i] || (mlReady && mlMask[i] > 0.25) ? 255 : 0;
       }
-      const r = Math.max(14, Math.round(procW * 0.09));
+      // Keep dilation tight (2px when ML segmentation is active, 4px fallback)
+      // so only the participant silhouette is removed and room background stays untouched.
+      const r = mlReady ? 2 : 4;
       const steps = typeof radius === 'number' ? radius : r;
       const tmp = new Uint8Array(this.n);
       for (let step = 0; step < steps; step++) {
