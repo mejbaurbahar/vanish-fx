@@ -439,12 +439,12 @@
         .hub-panel.active { display: flex; }
         .copilot-split { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 8px; }
         @media (max-width: 540px) { .copilot-split { grid-template-columns: 1fr; } }
-        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; min-height: 180px; max-height: 240px; overflow-y: auto; }
+        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; min-height: 200px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
         .tx-pane-title { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
         .tx-line { font-size: 11px; line-height: 1.35; color: #cbd5e1; padding: 4px 6px; border-radius: 6px; background: rgba(30, 41, 59, 0.55); cursor: pointer; border-left: 2px solid #475569; }
         .tx-line:hover { border-left-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
         .tx-meta { font-size: 9.5px; font-weight: 800; color: #38bdf8; display: flex; justify-content: space-between; gap: 4px; }
-        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 180px; max-height: 240px; overflow-y: auto; }
+        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 200px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
         .att-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
         .att-table th { text-align: left; color: #94a3b8; font-weight: 800; padding: 4px 5px; border-bottom: 1px solid #334155; font-size: 9.5px; text-transform: uppercase; }
         .att-table td { padding: 5px; border-bottom: 1px solid #1e293b; color: #e2e8f0; vertical-align: middle; }
@@ -462,7 +462,7 @@
           touch-action: none; user-select: none;
         }
         .copilot-q { font-size: 11.5px; color: #cbd5e1; font-weight: 600; border-left: 2px solid #c7fb03; padding-left: 8px; }
-        .copilot-a { font-size: 12.5px; line-height: 1.45; color: #ffffff; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+        .copilot-a { font-size: 12.5px; line-height: 1.45; color: #ffffff; white-space: pre-wrap; }
         .copilot-ask-row { display: flex; gap: 6px; }
         .copilot-ask-row input { flex: 1; min-width: 0; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 8px; padding: 6px 8px; font-size: 11.5px; outline: none; }
         .copilot-ask-row button { background: #c7fb03; color: #0b0b12; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; cursor: pointer; }
@@ -1255,7 +1255,10 @@
       txList.appendChild(row);
     }
     const pane = shadow.getElementById('txPane');
-    if (pane) pane.scrollTop = pane.scrollHeight;
+    if (pane) {
+      const nearBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 48;
+      if (nearBottom || pane.scrollTop === 0) pane.scrollTop = pane.scrollHeight;
+    }
   }
 
   function renderAttendance(summary) {
@@ -1586,7 +1589,10 @@
       if (!msg) return;
       if (msg.type === 'DELTA' || msg.type === 'REPLACE') {
         full = msg.type === 'REPLACE' ? msg.text : full + msg.text;
+        const aiPane = aEl.parentElement;
+        const prevTop = aiPane ? aiPane.scrollTop : 0;
         renderFormattedAi(aEl, full);
+        if (aiPane) aiPane.scrollTop = prevTop;
         if (pipWin && !pipWin.closed) {
           const pAns = pipWin.document.getElementById('pipCopilotA');
           if (pAns) pAns.textContent = full.replace(/\*\*/g, '');
