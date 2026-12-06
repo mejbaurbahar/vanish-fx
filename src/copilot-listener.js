@@ -29,17 +29,18 @@
       this.recognition = null;
     }
 
-    _recordLine(text) {
+    _recordLine(text, speaker = 'Speaker') {
       const clean = (text || '').trim().replace(/\s+/g, ' ');
       if (clean.length < 4 || SYSTEM_NOISE_RE.test(clean)) return;
+      const cleanSpeaker = (speaker || 'Speaker').trim().replace(/\s+/g, ' ').slice(0, 48) || 'Speaker';
       const prev = this.transcript[this.transcript.length - 1];
-      if (prev && prev.text === clean) return;
-      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (prev && clean.startsWith(prev.text)) {
+      if (prev && prev.text === clean && prev.speaker === cleanSpeaker) return;
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (prev && prev.speaker === cleanSpeaker && clean.startsWith(prev.text)) {
         prev.text = clean;
       } else {
-        this.transcript.push({ time: stamp, text: clean });
-        if (this.transcript.length > 120) this.transcript.shift();
+        this.transcript.push({ time: stamp, speaker: cleanSpeaker, text: clean });
+        if (this.transcript.length > 160) this.transcript.shift();
       }
       if (typeof this.onTranscript === 'function') {
         this.onTranscript(this.transcript);
@@ -65,7 +66,7 @@
     }
 
     getTranscriptText() {
-      return this.transcript.map((e) => `[${e.time}] ${e.text}`).join('\n');
+      return this.transcript.map((e) => `[${e.time}] ${e.speaker || 'Speaker'}: ${e.text}`).join('\n');
     }
 
     configure({ enabled, canAsk, listenLang }) {
@@ -120,52 +121,69 @@
     }
 
     _extractLatestCaption() {
-      // Google Meet, Teams, Zoom Web, Jitsi, Whereby live caption containers
-      const selectors = [
-        '.a4cQT .ygicle',
-        '.a4cQT .VbkSUe',
-        '.iOzk7 .ygicle',
-        '[data-tid="closed-caption-text"]',
-        '.caption-window__text',
-        '.captions-subtitles',
-        '[class*="captions-subtitles" i]',
-        '[class*="closed-caption" i]',
-        '[jsname="tgaKEf"]',
+      // Google Meet, Teams, Zoom Web, Jitsi, Whereby live caption containers with speaker attribution
+      const blocks = [
+        { textSel: '.a4cQT .ygicle', speakerSel: '.a4cQT .adE6Mb, .a4cQT .zs7s8d, .a4cQT .KcIKyf' },
+        { textSel: '.a4cQT .VbkSUe', speakerSel: '.a4cQT .zs7s8d, .a4cQT .KcIKyf' },
+        { textSel: '.iOzk7 .ygicle', speakerSel: '.iOzk7 .zs7s8d, .iOzk7 .KcIKyf' },
+        { textSel: '[data-tid="closed-caption-text"]', speakerSel: '[data-tid="author"]' },
+        { textSel: '.caption-window__text', speakerSel: '[class*="speaker" i]' },
+        { textSel: '.captions-subtitles', speakerSel: '[class*="speaker" i]' },
       ];
-      for (const sel of selectors) {
-        const nodes = document.querySelectorAll(sel);
+      for (const { textSel, speakerSel } of blocks) {
+        const nodes = document.querySelectorAll(textSel);
         if (nodes.length > 0) {
           const last = nodes[nodes.length - 1];
-          if (last) {
-            const txt = (last.textContent || '').trim();
-            if (txt) return txt;
+          const txt = (last && last.textContent ? last.textContent : '').trim();
+          if (txt) {
+            let speaker = 'Speaker';
+            const container = last.closest('.nMcdL, .TBMuR, [data-tid="closed-caption-renderer"], .a4cQT > div') || last.parentElement;
+            const spEl = (container && container.querySelector(speakerSel.split(',').map((s) => s.trim().split(' ').pop()).join(','))) || null;
+            if (spEl && spEl.textContent) {
+              speaker = spEl.textContent.trim();
+            } else {
+              const allSp = document.querySelectorAll(speakerSel);
+              if (allSp.length > 0 && allSp[allSp.length - 1].textContent) {
+                speaker = allSp[allSp.length - 1].textContent.trim();
+              }
+            }
+            return { text: txt, speaker };
           }
         }
       }
-      return '';
+      const fallbackSelectors = ['[class*="captions-subtitles" i]', '[class*="closed-caption" i]', '[jsname="tgaKEf"]'];
+      for (const sel of fallbackSelectors) {
+        const nodes = document.querySelectorAll(sel);
+        if (nodes.length > 0) {
+          const last = nodes[nodes.length - 1];
+          const txt = (last && last.textContent ? last.textContent : '').trim();
+          if (txt) return { text: txt, speaker: 'Speaker' };
+        }
+      }
+      return null;
     }
 
     _scanCaptions() {
       if (!this.enabled || !this.canAsk) return;
-      const raw = this._extractLatestCaption();
-      if (!raw || raw === this.lastSeenText) return;
-      this.lastSeenText = raw;
+      const cap = this._extractLatestCaption();
+      if (!cap || !cap.text || cap.text === this.lastSeenText) return;
+      this.lastSeenText = cap.text;
 
       // Take the last sentence/clause from rolling captions (supports ., ?, !, ؟, ？, ।)
-      const parts = raw.split(/(?<=[.?!؟？।])\s+/);
-      const candidate = (parts[parts.length - 1] || raw).trim();
-      this._recordLine(candidate);
+      const parts = cap.text.split(/(?<=[.?!؟？।])\s+/);
+      const candidate = (parts[parts.length - 1] || cap.text).trim();
+      this._recordLine(candidate, cap.speaker);
       if (!this._isQuestion(candidate)) return;
 
       clearTimeout(this.settleTimer);
       const hasQuestionMark = /[?؟？]\s*$/.test(candidate);
       const settleMs = hasQuestionMark ? 450 : 1050;
       this.settleTimer = setTimeout(() => {
-        this._submitQuestion(candidate);
+        this._submitQuestion(candidate, cap.speaker);
       }, settleMs);
     }
 
-    _submitQuestion(q) {
+    _submitQuestion(q, speaker = 'Speaker') {
       const norm = q.toLowerCase().trim();
       const now = Date.now();
       const isExtendedFollowup =
@@ -180,7 +198,7 @@
       this.lastAskedText = norm;
       this.lastAskedAt = now;
       if (typeof this.onQuestion === 'function') {
-        this.onQuestion(q);
+        this.onQuestion(q, speaker);
       }
     }
 
@@ -198,9 +216,9 @@
           const res = ev.results[ev.results.length - 1];
           if (!res || !res.isFinal) return;
           const transcript = (res[0] && res.transcript ? res.transcript : (res[0] && res[0].transcript) || '').trim();
-          this._recordLine(transcript);
+          this._recordLine(transcript, 'You');
           if (this._isQuestion(transcript)) {
-            this._submitQuestion(transcript);
+            this._submitQuestion(transcript, 'You');
           }
         };
         rec.onerror = () => {};

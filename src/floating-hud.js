@@ -265,7 +265,7 @@
         .minimized .pill > :not(.drag):not(.btn-min) { display: none; }
         .copilot-card {
           display: none;
-          width: min(340px, calc(100vw - 24px));
+          width: min(580px, calc(100vw - 24px));
           max-width: calc(100vw - 24px);
           max-height: calc(100vh - 76px);
           overflow-y: auto;
@@ -281,8 +281,27 @@
           backdrop-filter: blur(12px);
         }
         .copilot-card.open { display: flex; }
-        .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; }
+        .copilot-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: #38bdf8; cursor: grab; touch-action: none; user-select: none; gap: 6px; }
         .copilot-head:active { cursor: grabbing; }
+        .hub-tabs { display: inline-flex; gap: 4px; background: #1e293b; padding: 2px; border-radius: 8px; border: 1px solid #334155; }
+        .hub-tab { background: transparent; color: #94a3b8; border: 0; border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
+        .hub-tab.active { background: #38bdf8; color: #0b0b12; }
+        .hub-panel { display: none; flex-direction: column; gap: 8px; }
+        .hub-panel.active { display: flex; }
+        .copilot-split { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 8px; }
+        @media (max-width: 540px) { .copilot-split { grid-template-columns: 1fr; } }
+        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+        .tx-pane-title { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
+        .tx-line { font-size: 11px; line-height: 1.35; color: #cbd5e1; padding: 4px 6px; border-radius: 6px; background: rgba(30, 41, 59, 0.55); cursor: pointer; border-left: 2px solid #475569; }
+        .tx-line:hover { border-left-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
+        .tx-meta { font-size: 9.5px; font-weight: 800; color: #38bdf8; display: flex; justify-content: space-between; gap: 4px; }
+        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+        .att-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+        .att-table th { text-align: left; color: #94a3b8; font-weight: 800; padding: 4px 5px; border-bottom: 1px solid #334155; font-size: 9.5px; text-transform: uppercase; }
+        .att-table td { padding: 5px; border-bottom: 1px solid #1e293b; color: #e2e8f0; vertical-align: middle; }
+        .att-badge { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 800; }
+        .att-badge.in { background: rgba(74, 222, 128, 0.16); color: #4ade80; }
+        .att-badge.out { background: rgba(248, 113, 113, 0.16); color: #f87171; }
         .copilot-actions { display: flex; gap: 5px; flex-wrap: wrap; }
         .copilot-chip { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 800; cursor: pointer; }
         .copilot-chip:hover { border-color: #38bdf8; color: #38bdf8; }
@@ -309,25 +328,58 @@
       </style>
       <div class="wrap" id="wrap">
         <div class="copilot-card" id="copilotCard">
-          <div class="copilot-head" id="copilotDragHead" title="Drag AI card">
-            <span>🤖 PRIVATE AI ANSWER <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small></span>
+          <div class="copilot-head" id="copilotDragHead" title="Drag AI Hub">
+            <span>🤖 AI MEETING HUB <small id="copilotTranscriptCount" style="color:#94a3b8;font-weight:600;margin-left:4px;">🎙️ 0</small> <small id="attCountBadge" style="color:#4ade80;font-weight:700;margin-left:4px;">👥 0</small></span>
+            <div class="hub-tabs">
+              <button type="button" class="hub-tab active" data-hubtab="ai">🧠 Live AI</button>
+              <button type="button" class="hub-tab" data-hubtab="att">👥 Attendance</button>
+            </div>
             <button type="button" id="copilotClose" style="background:transparent;border:0;color:#94a3b8;font-weight:800;cursor:pointer;font-size:13px;">✕</button>
           </div>
-          <div class="copilot-actions">
-            <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to answer/say right now">💡 Answer</button>
-            <button type="button" class="copilot-chip" id="copilotAskNextBtn" title="Suggest smart questions to ask & talking points based on the meeting">❓ Ask Next</button>
-            <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
-            <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
-            <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
-            <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
+          <div class="hub-panel active" data-hubpanel="ai">
+            <div class="copilot-actions">
+              <button type="button" class="copilot-chip" id="copilotSuggestBtn" title="Suggest what to answer/say right now">💡 Answer</button>
+              <button type="button" class="copilot-chip" id="copilotAskNextBtn" title="Suggest smart questions to ask & talking points based on the meeting">❓ Ask Next</button>
+              <button type="button" class="copilot-chip" id="copilotNotesBtn" title="Generate meeting notes & follow-up email">📝 Notes</button>
+              <button type="button" class="copilot-chip" id="copilotScreenBtn" title="Analyze visible screen (Alt+Shift+C)" style="color:#38bdf8;">📸 Screen AI</button>
+              <button type="button" class="copilot-chip" id="copilotCcBtn" title="Toggle meeting live captions for accurate speaker capture">💬 CC</button>
+              <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy answer or notes">📋 Copy</button>
+            </div>
+            <div class="copilot-split">
+              <div class="tx-pane" id="txPane">
+                <div class="tx-pane-title">Live Speakers (Click line to ask)</div>
+                <div id="txList" style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:10.5px;color:#64748b;">Waiting for live speech / captions...</span></div>
+              </div>
+              <div class="ai-pane">
+                <div class="copilot-q" id="copilotQ">Listening for questions &amp; topics...</div>
+                <div class="copilot-a" id="copilotA"></div>
+              </div>
+            </div>
+            <button type="button" id="copilotSwitchFree" style="display:none;background:#38bdf8;color:#0b0b12;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">⚡ Switch to Free ChatGPT &amp; Retry</button>
+            <form class="copilot-ask-row" id="copilotForm">
+              <input type="text" id="copilotManualInput" placeholder="Ask anything privately..." />
+              <button type="submit">Ask</button>
+            </form>
           </div>
-          <div class="copilot-q" id="copilotQ">Listening for questions...</div>
-          <div class="copilot-a" id="copilotA"></div>
-          <button type="button" id="copilotSwitchFree" style="display:none;background:#38bdf8;color:#0b0b12;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">⚡ Switch to Free ChatGPT &amp; Retry</button>
-          <form class="copilot-ask-row" id="copilotForm">
-            <input type="text" id="copilotManualInput" placeholder="Ask anything privately..." />
-            <button type="submit">Ask</button>
-          </form>
+          <div class="hub-panel" data-hubpanel="att">
+            <div class="copilot-actions" style="justify-content:space-between;align-items:center;">
+              <span id="attSummaryLine" style="font-size:10.5px;font-weight:700;color:#cbd5e1;">Tracking participants...</span>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="copilot-chip" id="attCopyBtn">📋 Copy</button>
+                <button type="button" class="copilot-chip" id="attCsvBtn" style="color:#4ade80;">📥 Export CSV</button>
+              </div>
+            </div>
+            <div style="max-height:220px;overflow-y:auto;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:4px;">
+              <table class="att-table">
+                <thead>
+                  <tr><th>Participant</th><th>Status</th><th>Joined</th><th>Left</th><th>Rejoins</th><th>Total</th></tr>
+                </thead>
+                <tbody id="attTableBody">
+                  <tr><td colspan="6" style="color:#64748b;text-align:center;padding:10px;">Join a call to track attendance</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
         <div class="drawer" id="drawer">
           <div class="ticker">
@@ -591,6 +643,36 @@
     q('copilotClose').addEventListener('click', () => {
       q('copilotCard').classList.remove('open');
       keepHostInViewport();
+    });
+    shadow.querySelectorAll('.hub-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.hubtab;
+        shadow.querySelectorAll('.hub-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        shadow.querySelectorAll('.hub-panel').forEach((p) => p.classList.toggle('active', p.dataset.hubpanel === t));
+        keepHostInViewport();
+      });
+    });
+    q('attCopyBtn').addEventListener('click', () => {
+      if (!attendanceTracker) return;
+      const summary = attendanceTracker.getSummary();
+      const lines = summary.list.map(
+        (r) => `${r.name} | ${r.present ? 'Present' : 'Left'} | Joined: ${r.joinedStr} | Left: ${r.leftStr} | Rejoins: ${r.rejoinCount} | Total: ${r.totalStr}`
+      );
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        q('attCopyBtn').textContent = '✓ Copied';
+        setTimeout(() => { q('attCopyBtn').textContent = '📋 Copy'; }, 1400);
+      }).catch(() => {});
+    });
+    q('attCsvBtn').addEventListener('click', () => {
+      if (!attendanceTracker) return;
+      const csv = attendanceTracker.exportCsv();
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meeting-attendance-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
     });
     q('copilotScreenBtn').addEventListener('click', () => askCopilot('Analyze visible screen and provide solution.', 'ASK_SCREEN'));
     q('copilotCcBtn').addEventListener('click', () => {
@@ -931,9 +1013,85 @@
 
   let copilotPort = null;
   let copilotListener = null;
+  let attendanceTracker = null;
   let lastCopilotQuestion = '';
   let autoCcAttempted = false;
   const copilotHistory = [];
+
+  function renderTranscriptPane(lines) {
+    if (!shadow) return;
+    const txList = shadow.getElementById('txList');
+    if (!txList) return;
+    const recent = (lines || []).slice(-18);
+    if (recent.length === 0) return;
+    txList.innerHTML = '';
+    for (const item of recent) {
+      const row = document.createElement('div');
+      row.className = 'tx-line';
+      const meta = document.createElement('div');
+      meta.className = 'tx-meta';
+      const sp = document.createElement('span');
+      sp.textContent = item.speaker || 'Speaker';
+      const tm = document.createElement('span');
+      tm.style.color = '#64748b';
+      tm.textContent = item.time || '';
+      meta.appendChild(sp);
+      meta.appendChild(tm);
+      const txt = document.createElement('div');
+      txt.textContent = item.text || '';
+      row.appendChild(meta);
+      row.appendChild(txt);
+      row.addEventListener('click', () => {
+        askCopilot(`${item.speaker || 'Speaker'} said: "${item.text}". Give me the best answer or follow-up question.`, 'ASK');
+      });
+      txList.appendChild(row);
+    }
+    const pane = shadow.getElementById('txPane');
+    if (pane) pane.scrollTop = pane.scrollHeight;
+  }
+
+  function renderAttendance(summary) {
+    if (!shadow || !summary) return;
+    const badge = shadow.getElementById('attCountBadge');
+    const sumLine = shadow.getElementById('attSummaryLine');
+    const tbody = shadow.getElementById('attTableBody');
+    if (badge) badge.textContent = `👥 ${summary.presentCount}/${summary.totalCount}`;
+    if (sumLine) sumLine.textContent = `${summary.presentCount} in call · ${summary.totalCount} total tracked`;
+    if (!tbody) return;
+    if (summary.list.length === 0) return;
+    tbody.innerHTML = '';
+    for (const r of summary.list) {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.style.fontWeight = '700';
+      tdName.textContent = r.name;
+      const tdSt = document.createElement('td');
+      const sp = document.createElement('span');
+      sp.className = `att-badge ${r.present ? 'in' : 'out'}`;
+      sp.textContent = r.present ? 'In Call' : 'Left';
+      tdSt.appendChild(sp);
+      const tdJoin = document.createElement('td');
+      tdJoin.textContent = r.joinedStr;
+      const tdLeft = document.createElement('td');
+      tdLeft.textContent = r.leftStr;
+      const tdRe = document.createElement('td');
+      tdRe.textContent = `${r.rejoinCount}/${r.leaveCount}`;
+      const tdTot = document.createElement('td');
+      tdTot.style.fontWeight = '700';
+      tdTot.textContent = r.totalStr;
+      tr.append(tdName, tdSt, tdJoin, tdLeft, tdRe, tdTot);
+      tbody.appendChild(tr);
+    }
+  }
+
+  function syncAttendanceTracker() {
+    if (!attendanceTracker && typeof window.__VanishAttendanceTracker === 'function') {
+      attendanceTracker = new window.__VanishAttendanceTracker((summary) => renderAttendance(summary));
+    }
+    if (attendanceTracker && (isMeetingSite() || hasCallActivity)) {
+      attendanceTracker.start();
+    }
+  }
 
   function autoEnableCaptions() {
     if (autoCcAttempted || !currentCfg.aiCopilotEnabled || !isMeetingSite()) return;
@@ -984,17 +1142,20 @@
   }
 
   function syncCopilotListener() {
+    syncAttendanceTracker();
     if (!copilotListener && typeof window.__VanishCopilotListener === 'function') {
       copilotListener = new window.__VanishCopilotListener(
-        (qText) => askCopilot(qText, 'ASK'),
+        (qText, speaker) => askCopilot(speaker && speaker !== 'Speaker' ? `${speaker} asked: ${qText}` : qText, 'ASK', true),
         (lines) => {
           const badge = shadow && shadow.getElementById('copilotTranscriptCount');
           if (badge) badge.textContent = `🎙️ ${lines.length}`;
+          renderTranscriptPane(lines);
         },
         (tx) => {
           askCopilot(
             `Based on what others said in this meeting, suggest smart questions I can ask them and a strong answer/talking point I can give:\n\n${tx}`,
-            'ASK_COACH'
+            'ASK_COACH',
+            true
           );
         }
       );
@@ -1008,7 +1169,7 @@
     }
   }
 
-  function askCopilot(question, msgType = 'ASK') {
+  function askCopilot(question, msgType = 'ASK', isAuto = false) {
     if (!shadow) return;
     const qEl = shadow.getElementById('copilotQ');
     const aEl = shadow.getElementById('copilotA');
@@ -1071,6 +1232,7 @@
       question,
       transcript: tx,
       history: msgType === 'ASK' ? copilotHistory.slice(-3) : [],
+      auto: Boolean(isAuto),
     });
   }
 
@@ -1191,6 +1353,7 @@
   function ensureHud() {
     if (isMeetingSite() || hasCallActivity) {
       if (!hostEl || !hostEl.isConnected) mountHud();
+      syncAttendanceTracker();
       updateHudVisibility();
       autoEnableCaptions();
       syncCcChip();

@@ -39,7 +39,7 @@
     }
   }
 
-  // Mount hidden MediaPipe segmentation iframe (runs in extension origin CSP)
+  // Mount hidden MediaPipe segmentation iframe lazily only when a camera stream starts
   let segIframeMounted = false;
   function mountSegIframe() {
     if (segIframeMounted || !hasValidContext()) return;
@@ -60,12 +60,6 @@
       } catch (_) {}
     };
     parent.appendChild(iframe);
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountSegIframe, { once: true });
-  } else {
-    mountSegIframe();
   }
 
   // Load initial settings
@@ -111,7 +105,10 @@
       return;
     }
     const msg = event.data;
-    if (msg.type === 'STATE_UPDATE') {
+    if (msg.type === 'VIDEO_CALL_ACTIVE') {
+      mountSegIframe();
+    } else if (msg.type === 'STATE_UPDATE') {
+      if (msg.inCall) mountSegIframe();
       latestState = {
         state: msg.state,
         vanished: Boolean(msg.vanished),

@@ -102,7 +102,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 });
 
-// Ultra-fast streaming AI answers over Extension Port (API key required: OpenAI, Gemini, or Grok)
+// Ultra-fast streaming AI answers over Extension Port with free-tier rate-limit retry & multi-provider fallback
+const providerCooldownUntil = { gemini: 0, openai_api: 0, grok: 0 };
+const lastAutoCallAt = { gemini: 0, openai_api: 0, grok: 0 };
+
+function getRetryDelayMs(res, fallbackMs = 1600) {
+  const ra = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+  if (!ra) return fallbackMs;
+  const sec = Number(ra);
+  if (Number.isFinite(sec) && sec > 0) return Math.min(4000, Math.max(800, sec * 1000));
+  return fallbackMs;
+}
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'AI_COPILOT_STREAM') return;
   let activeController = null;
@@ -132,15 +143,17 @@ chrome.runtime.onConnect.addListener((port) => {
         answerLang: 'auto',
       });
 
-    const provider = aiProvider === 'gemini' || aiProvider === 'grok' ? aiProvider : 'openai_api';
-    const activeKey =
-      provider === 'gemini'
-        ? (geminiApiKey || '').trim()
-        : provider === 'grok'
-          ? (grokApiKey || '').trim()
-          : (openaiApiKey || '').trim();
+    const primary = aiProvider === 'gemini' || aiProvider === 'grok' ? aiProvider : 'openai_api';
+    const keyMap = {
+      gemini: (geminiApiKey || '').trim(),
+      openai_api: (openaiApiKey || '').trim(),
+      grok: (grokApiKey || '').trim(),
+    };
+    const candidates = [primary, ...['gemini', 'openai_api', 'grok'].filter((p) => p !== primary)]
+      .filter((p) => Boolean(keyMap[p]))
+      .map((p) => ({ provider: p, key: keyMap[p] }));
 
-    if (!activeKey) {
+    if (candidates.length === 0) {
       port.postMessage({
         type: 'ERROR',
         error: 'API key required. Add your OpenAI (ChatGPT), Gemini, or Grok API key in Settings to use AI Copilot.',
@@ -196,9 +209,17 @@ chrome.runtime.onConnect.addListener((port) => {
       : `${transcriptCtx}${msg.question}`;
     const historyTurns = Array.isArray(msg.history) ? msg.history.slice(-3) : [];
 
-    if (provider === 'gemini') {
-      const gKey = activeKey;
-      try {
+    async function tryProviderStream(provider, activeKey) {
+      const now = Date.now();
+      if (msg.auto && providerCooldownUntil[provider] > now) {
+        return { retryable: true, error: `${provider} cooling down from rate limit` };
+      }
+      if (msg.auto && now - lastAutoCallAt[provider] < 4000) {
+        await new Promise((r) => setTimeout(r, 4000 - (now - lastAutoCallAt[provider])));
+      }
+      if (msg.auto) lastAutoCallAt[provider] = Date.now();
+
+      if (provider === 'gemini') {
         const contents = [];
         for (const h of historyTurns) {
           if (h && h.q && h.a) {
@@ -212,7 +233,7 @@ chrome.runtime.onConnect.addListener((port) => {
         }
         contents.push({ role: 'user', parts });
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(gKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(activeKey)}`,
           {
             method: 'POST',
             signal: activeController.signal,
@@ -226,8 +247,11 @@ chrome.runtime.onConnect.addListener((port) => {
         if (!res.ok) {
           const errBody = await res.json().catch(() => ({}));
           const rawMsg = (errBody.error && errBody.error.message) || `Gemini HTTP ${res.status}`;
-          port.postMessage({ type: 'ERROR', error: rawMsg });
-          return;
+          if (res.status === 429 || res.status === 503) {
+            providerCooldownUntil.gemini = Date.now() + 15000;
+            return { retryable: true, status: res.status, delayMs: getRetryDelayMs(res), error: `Gemini rate limit (${res.status}): ${rawMsg}` };
+          }
+          return { retryable: false, error: rawMsg };
         }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -249,19 +273,14 @@ chrome.runtime.onConnect.addListener((port) => {
           }
         }
         port.postMessage({ type: 'DONE' });
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        port.postMessage({ type: 'ERROR', error: String(err) });
+        return { ok: true };
       }
-      return;
-    }
 
-    const isGrok = provider === 'grok';
-    const endpoint = isGrok ? 'https://api.x.ai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
-    const model = isGrok ? (isScreen ? 'grok-2-vision-1212' : 'grok-3-mini') : 'gpt-4o-mini';
-    const providerLabel = isGrok ? 'Grok' : 'OpenAI';
+      const isGrok = provider === 'grok';
+      const endpoint = isGrok ? 'https://api.x.ai/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+      const model = isGrok ? (isScreen ? 'grok-2-vision-1212' : 'grok-3-mini') : 'gpt-4o-mini';
+      const providerLabel = isGrok ? 'Grok' : 'OpenAI';
 
-    try {
       const res = await fetch(endpoint, {
         method: 'POST',
         signal: activeController.signal,
@@ -300,20 +319,22 @@ chrome.runtime.onConnect.addListener((port) => {
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         const rawMsg = (errBody.error && errBody.error.message) || `${providerLabel} HTTP ${res.status}`;
-        const friendly =
-          res.status === 401
-            ? `Invalid ${providerLabel} API key. Check your key in Settings.`
-            : res.status === 429 && /quota|credit|billing/i.test(rawMsg)
-              ? `${providerLabel} API key has no credits or hit rate limit.`
-              : rawMsg;
-        port.postMessage({ type: 'ERROR', error: friendly });
-        return;
+        if (res.status === 429 || res.status === 503) {
+          providerCooldownUntil[provider] = Date.now() + 15000;
+          return {
+            retryable: true,
+            status: res.status,
+            delayMs: getRetryDelayMs(res),
+            error: `${providerLabel} free-tier rate limit (${res.status}).`,
+          };
+        }
+        const friendly = res.status === 401 ? `Invalid ${providerLabel} API key. Check your key in Settings.` : rawMsg;
+        return { retryable: false, error: friendly };
       }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
-
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -326,7 +347,7 @@ chrome.runtime.onConnect.addListener((port) => {
           const data = trimmed.slice(5).trim();
           if (data === '[DONE]') {
             port.postMessage({ type: 'DONE' });
-            return;
+            return { ok: true };
           }
           try {
             const parsed = JSON.parse(data);
@@ -336,6 +357,26 @@ chrome.runtime.onConnect.addListener((port) => {
         }
       }
       port.postMessage({ type: 'DONE' });
+      return { ok: true };
+    }
+
+    let lastError = 'AI request failed.';
+    try {
+      for (const { provider, key } of candidates) {
+        let attempt = await tryProviderStream(provider, key);
+        if (attempt.ok) return;
+        lastError = attempt.error || lastError;
+        if (attempt.retryable && (!msg.auto || candidates.length === 1)) {
+          await new Promise((r) => setTimeout(r, attempt.delayMs || 1500));
+          attempt = await tryProviderStream(provider, key);
+          if (attempt.ok) return;
+          lastError = attempt.error || lastError;
+        }
+      }
+      port.postMessage({
+        type: 'ERROR',
+        error: `${lastError} (Tip: Add a backup free Gemini/OpenAI/Grok key in Settings for automatic fallback.)`,
+      });
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       port.postMessage({ type: 'ERROR', error: String(err) });

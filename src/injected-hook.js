@@ -138,6 +138,8 @@
         return stream;
       }
 
+      window.postMessage({ source: 'SNAP_VANISH_MAIN', type: 'VIDEO_CALL_ACTIVE', active: true }, '*');
+
       try {
         const pipeline = new NS.SnapVanishPipeline(stream, currentSettings);
         if (currentSegPort && pipeline.bgModel) {

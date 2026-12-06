@@ -104,6 +104,7 @@
       "js": [
         "src/content-bridge.js",
         "src/copilot-listener.js",
+        "src/attendance-tracker.js",
         "src/floating-hud.js"
       ],
       "run_at": "document_start",
