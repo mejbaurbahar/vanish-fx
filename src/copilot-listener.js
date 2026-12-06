@@ -15,7 +15,7 @@
   }
 
   const QUESTION_START_RE =
-    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
+    /^(what|how|why|when|where|who|which|whose|whom|can you|could you|would you|will you|do you|did you|does |are you|is there|is it|have you|tell me|tell us|explain|describe|walk me through|walk us through|give me an example|share a time|how do you|how would you|what's|how's|compare|difference between|in your experience|কি|কী|কেন|কিভাবে|কীভাবে|কোথায়|কখন|কে|কোন|আপনি কি|তুমি কি|বলতে পারেন|বলেন|জানান|দাম কত|কত টাকা|শেয়ার করেন|লিংক দিন|ما|ماذا|كيف|لماذا|متى|أين|من|هل|ممكن|क्या|कैसे|क्यों|कब|कहाँ|कौन|बताइए|qué|cómo|por qué|cuándo|dónde|quién|comment|pourquoi|quand|où|qui)\b/i;
 
   function detectSpokenLanguage(text) {
     const s = (text || '').trim();

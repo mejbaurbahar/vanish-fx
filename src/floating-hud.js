@@ -56,6 +56,7 @@
     grokApiKey: '',
     copilotRole: '',
     hudTheme: 'solid',
+    autoSendChat: false,
   };
 
   let hostEl = null;
@@ -270,20 +271,25 @@
         .copilot-card {
           display: none;
           margin-bottom: 10px;
-          width: min(630px, calc(100vw - 24px));
+          width: min(760px, calc(100vw - 24px));
           max-width: calc(100vw - 24px);
-          max-height: calc(100vh - 82px);
-          overflow-y: auto;
           box-sizing: border-box;
           background: #eef0ff;
           color: #0b0b12;
           border: 1.5px solid #0b0b12;
           border-radius: 18px;
-          padding: 12px;
+          padding: 10px 12px;
           box-shadow: 3px 4px 0 #0b0b12;
           flex-direction: column;
           gap: 8px;
         }
+        .two-col-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 8px;
+          align-items: start;
+        }
+        @media (max-width: 640px) { .two-col-grid { grid-template-columns: 1fr; } }
         .copilot-card .feat-card,
         .copilot-card .sensors,
         .copilot-card .room-box,
@@ -433,12 +439,12 @@
         .hub-panel.active { display: flex; }
         .copilot-split { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr); gap: 8px; }
         @media (max-width: 540px) { .copilot-split { grid-template-columns: 1fr; } }
-        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; max-height: 290px; overflow-y: auto; }
+        .tx-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 5px; min-height: 180px; max-height: 240px; overflow-y: auto; }
         .tx-pane-title { font-size: 9.5px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; }
         .tx-line { font-size: 11px; line-height: 1.35; color: #cbd5e1; padding: 4px 6px; border-radius: 6px; background: rgba(30, 41, 59, 0.55); cursor: pointer; border-left: 2px solid #475569; }
         .tx-line:hover { border-left-color: #38bdf8; background: rgba(30, 41, 59, 0.95); }
         .tx-meta { font-size: 9.5px; font-weight: 800; color: #38bdf8; display: flex; justify-content: space-between; gap: 4px; }
-        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; }
+        .ai-pane { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-height: 180px; max-height: 240px; overflow-y: auto; }
         .att-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
         .att-table th { text-align: left; color: #94a3b8; font-weight: 800; padding: 4px 5px; border-bottom: 1px solid #334155; font-size: 9.5px; text-transform: uppercase; }
         .att-table td { padding: 5px; border-bottom: 1px solid #1e293b; color: #e2e8f0; vertical-align: middle; }
@@ -493,6 +499,7 @@
                   <option value="hi-IN">🎙️ हिन्दी</option>
                   <option value="ar-SA">🎙️ العربية</option>
                 </select>
+                <button type="button" class="copilot-chip" id="copilotSendChatBtn" title="Send AI answer/resource to meeting chat">📨 Send Chat</button>
                 <button type="button" class="copilot-chip" id="copilotCopyBtn" title="Copy AI output">📋 Copy</button>
               </div>
             </div>
@@ -531,23 +538,24 @@
               </table>
             </div>
           </div>
-          <div class="hub-panel active" data-hubpanel="cam" style="max-height:360px;overflow-y:auto;padding-right:2px;">
+          <div class="hub-panel active" data-hubpanel="cam">
             <div class="d-head" style="cursor:default;">
               <div style="font-weight:800;font-size:12px;display:flex;align-items:center;gap:6px;">Camera &amp; Studio FX <span class="badge" id="hudRoomBadge">Auto Room</span></div>
+              <div class="sensors" style="padding:4px 8px;gap:8px;flex:1;max-width:260px;margin:0 8px;">
+                <div class="sensor-item">
+                  <span id="hudHandIcon">✋</span>
+                  <span id="hudHandText">No hand</span>
+                </div>
+                <div class="sensor-item" style="flex:1;">
+                  <span>🎙️</span>
+                  <div class="mic-bar-bg"><div class="mic-bar" id="hudMicBar"></div></div>
+                </div>
+              </div>
               <label style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:800;cursor:pointer;">
                 <input type="checkbox" id="hudEnabled" checked /> Enabled
               </label>
             </div>
-            <div class="sensors">
-              <div class="sensor-item">
-                <span id="hudHandIcon">✋</span>
-                <span id="hudHandText">No hand</span>
-              </div>
-              <div class="sensor-item">
-                <span>🎙️</span>
-                <div class="mic-bar-bg"><div class="mic-bar" id="hudMicBar"></div></div>
-              </div>
-            </div>
+            <div class="two-col-grid">
             <div class="feat-card">
               <div class="feat-head">
                 <span class="feat-title">Main · Vanish &amp; Pose</span>
@@ -643,15 +651,18 @@
                 <label class="trow"><span>Hand Energy Orb</span><input type="checkbox" id="hudArOrb" /></label>
                 <label class="trow"><span>Voice Aura</span><input type="checkbox" id="hudVoiceAura" /></label>
               </div>
+              </div>
             </div>
           </div>
-          <div class="hub-panel" data-hubpanel="cfg" style="max-height:360px;overflow-y:auto;padding-right:2px;">
+          <div class="hub-panel" data-hubpanel="cfg">
+            <div class="two-col-grid">
             <div class="feat-card">
               <div class="feat-head">
                 <span class="feat-title">AI Copilot &amp; API Keys</span>
                 <span class="sub-title">Auto-Fallback Ready</span>
               </div>
               <label class="trow"><span>🤖 Auto Live AI (Questions + Coach)</span><input type="checkbox" id="hudCopilotEnabled" /></label>
+              <label class="trow"><span>📨 Auto-Send Resource Links to Chat</span><input type="checkbox" id="hudAutoSendChat" /></label>
               <div class="row2">
                 <div class="field">
                   <span class="lbl">Primary AI Engine</span>
@@ -737,6 +748,7 @@
                 <label class="trow"><span>Mic snap click</span><input type="checkbox" id="hudAudioConfirm" checked /></label>
               </div>
             </div>
+            </div>
           </div>
         </div>
 
@@ -784,8 +796,10 @@
       }
     });
     q('hudMinBtn').addEventListener('click', () => {
-      q('wrap').classList.toggle('minimized');
-      if (q('wrap').classList.contains('minimized')) q('copilotCard').classList.remove('open');
+      const isMin = q('wrap').classList.toggle('minimized');
+      q('hudMinBtn').textContent = isMin ? '⤢' : '_';
+      q('hudMinBtn').title = isMin ? 'Expand' : 'Minimize';
+      if (isMin) q('copilotCard').classList.remove('open');
     });
 
     q('hudEnabled').addEventListener('change', (e) => savePatch({ enabled: e.target.checked }));
@@ -864,6 +878,18 @@
         setTimeout(() => { q('copilotCopyBtn').textContent = '📋 Copy'; }, 1400);
       }).catch(() => {});
     });
+    if (q('copilotSendChatBtn')) {
+      q('copilotSendChatBtn').addEventListener('click', () => {
+        const txt = (q('copilotA').textContent || '').trim();
+        if (!txt) return;
+        const ok = sendToMeetingChat(txt);
+        q('copilotSendChatBtn').textContent = ok ? '✓ Sent!' : '⚠ Open Chat';
+        setTimeout(() => { q('copilotSendChatBtn').textContent = '📨 Send Chat'; }, 1600);
+      });
+    }
+    if (q('hudAutoSendChat')) {
+      q('hudAutoSendChat').addEventListener('change', (e) => savePatch({ autoSendChat: e.target.checked }));
+    }
     q('copilotForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const val = (q('copilotManualInput').value || '').trim();
@@ -1076,6 +1102,7 @@
     q('hudAutoMute').checked = Boolean(currentCfg.autoMute);
     q('hudAudioConfirm').checked = Boolean(currentCfg.audioConfirm);
     q('hudCopilotEnabled').checked = Boolean(currentCfg.aiCopilotEnabled);
+    if (q('hudAutoSendChat')) q('hudAutoSendChat').checked = Boolean(currentCfg.autoSendChat);
     const prov = currentCfg.aiProvider === 'gemini' || currentCfg.aiProvider === 'grok' ? currentCfg.aiProvider : 'openai_api';
     q('hudAiProvider').value = prov;
     q('hudAnswerLang').value = currentCfg.answerLang || 'auto';
@@ -1375,6 +1402,61 @@
     ccChip.style.color = isOn ? '#4ade80' : '#fbbf24';
   }
 
+  function isResourceQuestion(qText) {
+    return /\b(pricing|price|cost|plan|link|url|website|docs|documentation|github|download|share|send me|where can i|how much)\b/i.test(
+      qText || ''
+    );
+  }
+
+  function sendToMeetingChat(rawText) {
+    const clean = (rawText || '').replace(/\*\*/g, '').trim();
+    if (!clean) return false;
+
+    const findInput = () =>
+      document.querySelector(
+        'textarea[aria-label*="Send a message" i], textarea[placeholder*="Send a message" i], [data-tid="chat-pane-compose-message-field"] [contenteditable="true"], textarea[class*="chat-box" i]'
+      );
+
+    const deliver = (inputEl) => {
+      if (!inputEl) return false;
+      inputEl.focus();
+      if (inputEl.tagName === 'TEXTAREA' || inputEl.tagName === 'INPUT') {
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+        if (setter) setter.call(inputEl, clean);
+        else inputEl.value = clean;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        inputEl.textContent = clean;
+        inputEl.dispatchEvent(new InputEvent('input', { bubbles: true, data: clean }));
+      }
+      setTimeout(() => {
+        const sendBtn = document.querySelector(
+          'button[aria-label*="Send a message" i]:not([disabled]), button[data-tid="sendMessageButton"]:not([disabled])'
+        );
+        if (sendBtn) {
+          sendBtn.click();
+        } else {
+          inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+        }
+      }, 150);
+      return true;
+    };
+
+    const existing = findInput();
+    if (existing) return deliver(existing);
+
+    const chatBtn = document.querySelector(
+      'button[aria-label*="Chat with everyone" i], button[aria-label*="Open chat" i], button[data-tid="chat-button"]'
+    );
+    if (!chatBtn) return false;
+    chatBtn.click();
+    setTimeout(() => {
+      deliver(findInput());
+    }, 550);
+    return true;
+  }
+
   function hasActiveApiKey() {
     const provider = currentCfg.aiProvider === 'gemini' || currentCfg.aiProvider === 'grok' ? currentCfg.aiProvider : 'openai_api';
     if (provider === 'gemini') return Boolean((currentCfg.geminiApiKey || '').trim());
@@ -1513,6 +1595,9 @@
         if (msgType === 'ASK' && full.trim()) {
           copilotHistory.push({ q: question, a: full.trim() });
           if (copilotHistory.length > 4) copilotHistory.shift();
+          if (currentCfg.autoSendChat && isResourceQuestion(question)) {
+            sendToMeetingChat(full.trim());
+          }
         }
       } else if (msg.type === 'ERROR') {
         aEl.textContent = `⚠️ ${msg.error}`;
