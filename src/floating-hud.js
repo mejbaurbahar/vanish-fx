@@ -1235,6 +1235,9 @@
       tr.append(tdName, tdSt, tdJoin, tdLeft, tdRe, tdTot);
       tbody.appendChild(tr);
     }
+    if (copilotListener && copilotListener.transcript && copilotListener.transcript.length > 0) {
+      renderTranscriptPane(copilotListener.transcript);
+    }
   }
 
   function syncAttendanceTracker() {

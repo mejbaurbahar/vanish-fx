@@ -243,9 +243,25 @@
 
     getAvatarForName(name) {
       const k = canonicalKey(cleanName(name));
-      if (!k) return '';
-      const rec = this.records.get(k);
-      return rec && rec.avatar ? rec.avatar : '';
+      if (k) {
+        const exact = this.records.get(k);
+        if (exact && exact.avatar) return exact.avatar;
+        // Partial word match (e.g. first name in captions vs full name in attendance)
+        for (const [rk, rec] of this.records.entries()) {
+          if (rec.avatar && (rk.includes(k) || k.includes(rk))) return rec.avatar;
+        }
+      }
+      if (/^you$/i.test((name || '').trim())) {
+        const selfEl = document.querySelector('[data-self-name]');
+        if (selfEl) {
+          const sk = canonicalKey(cleanName(selfEl.getAttribute('data-self-name')));
+          const srec = sk ? this.records.get(sk) : null;
+          if (srec && srec.avatar) return srec.avatar;
+        }
+        const acctImg = document.querySelector('a[aria-label*="Google Account" i] img[src^="http"], img.gb_Q[src^="http"], img[src*="googleusercontent"]');
+        if (acctImg && acctImg.src) return acctImg.src;
+      }
+      return '';
     }
 
     exportCsv() {
