@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Vanish FX – AI Camera Effects",
   "short_name": "Vanish FX",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "Disappear. Reappear. AI dust vanish, clean empty room & pose loop for Meet, Teams & Zoom. By sqatesting.com.",
   "icons": {
     "16": "icons/icon16.png",
@@ -10,12 +10,35 @@
     "128": "icons/icon128.png"
   },
   "permissions": [
-    "storage",
-    "activeTab",
-    "tabs"
+    "storage"
   ],
   "host_permissions": [
-    "<all_urls>",
+    "https://meet.google.com/*",
+    "https://teams.microsoft.com/*",
+    "https://*.teams.microsoft.com/*",
+    "https://teams.live.com/*",
+    "https://teams.cloud.microsoft/*",
+    "https://*.zoom.us/*",
+    "https://discord.com/*",
+    "https://*.jit.si/*",
+    "https://whereby.com/*",
+    "https://*.whereby.com/*",
+    "https://app.slack.com/*",
+    "https://*.webex.com/*",
+    "https://*.chime.aws/*",
+    "https://app.gather.town/*",
+    "https://*.gather.town/*",
+    "https://riverside.fm/*",
+    "https://*.riverside.fm/*",
+    "https://streamyard.com/*",
+    "https://*.daily.co/*",
+    "https://8x8.vc/*",
+    "https://talky.io/*",
+    "https://*.around.co/*",
+    "https://*.livekit.io/*",
+    "https://*.ringcentral.com/*",
+    "https://*.goto.com/*",
+    "https://*.bluejeans.com/*",
     "https://api.openai.com/*",
     "https://generativelanguage.googleapis.com/*",
     "https://api.x.ai/*"
@@ -45,7 +68,34 @@
         "assets/*",
         "icons/*"
       ],
-      "matches": ["<all_urls>"]
+      "matches": [
+        "https://meet.google.com/*",
+        "https://teams.microsoft.com/*",
+        "https://*.teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/*",
+        "https://discord.com/*",
+        "https://*.jit.si/*",
+        "https://whereby.com/*",
+        "https://*.whereby.com/*",
+        "https://app.slack.com/*",
+        "https://*.webex.com/*",
+        "https://*.chime.aws/*",
+        "https://app.gather.town/*",
+        "https://*.gather.town/*",
+        "https://riverside.fm/*",
+        "https://*.riverside.fm/*",
+        "https://streamyard.com/*",
+        "https://*.daily.co/*",
+        "https://8x8.vc/*",
+        "https://talky.io/*",
+        "https://*.around.co/*",
+        "https://*.livekit.io/*",
+        "https://*.ringcentral.com/*",
+        "https://*.goto.com/*",
+        "https://*.bluejeans.com/*"
+      ]
     }
   ],
   "commands": {
@@ -68,7 +118,7 @@
         "default": "Alt+Shift+H",
         "mac": "Alt+Shift+H"
       },
-      "description": "Stealth Hide / Show Floating HUD"
+      "description": "Hide / Show Floating HUD"
     },
     "screen-ai": {
       "suggested_key": {
@@ -80,7 +130,34 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": [
+        "https://meet.google.com/*",
+        "https://teams.microsoft.com/*",
+        "https://*.teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/*",
+        "https://discord.com/*",
+        "https://*.jit.si/*",
+        "https://whereby.com/*",
+        "https://*.whereby.com/*",
+        "https://app.slack.com/*",
+        "https://*.webex.com/*",
+        "https://*.chime.aws/*",
+        "https://app.gather.town/*",
+        "https://*.gather.town/*",
+        "https://riverside.fm/*",
+        "https://*.riverside.fm/*",
+        "https://streamyard.com/*",
+        "https://*.daily.co/*",
+        "https://8x8.vc/*",
+        "https://talky.io/*",
+        "https://*.around.co/*",
+        "https://*.livekit.io/*",
+        "https://*.ringcentral.com/*",
+        "https://*.goto.com/*",
+        "https://*.bluejeans.com/*"
+      ],
       "all_frames": true,
       "match_about_blank": true,
       "match_origin_as_fallback": true,
@@ -97,7 +174,34 @@
       "world": "MAIN"
     },
     {
-      "matches": ["<all_urls>"],
+      "matches": [
+        "https://meet.google.com/*",
+        "https://teams.microsoft.com/*",
+        "https://*.teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "https://teams.cloud.microsoft/*",
+        "https://*.zoom.us/*",
+        "https://discord.com/*",
+        "https://*.jit.si/*",
+        "https://whereby.com/*",
+        "https://*.whereby.com/*",
+        "https://app.slack.com/*",
+        "https://*.webex.com/*",
+        "https://*.chime.aws/*",
+        "https://app.gather.town/*",
+        "https://*.gather.town/*",
+        "https://riverside.fm/*",
+        "https://*.riverside.fm/*",
+        "https://streamyard.com/*",
+        "https://*.daily.co/*",
+        "https://8x8.vc/*",
+        "https://talky.io/*",
+        "https://*.around.co/*",
+        "https://*.livekit.io/*",
+        "https://*.ringcentral.com/*",
+        "https://*.goto.com/*",
+        "https://*.bluejeans.com/*"
+      ],
       "all_frames": true,
       "match_about_blank": true,
       "match_origin_as_fallback": true,

@@ -6,6 +6,7 @@
   const activePipelines = new Set();
 
   let currentSegPort = null;
+  let syncAudioTap = () => {};
 
   let currentSettings = {
     enabled: true,
@@ -55,6 +56,7 @@
     const msg = event.data;
     if (msg.type === 'UPDATE_SETTINGS' && msg.settings) {
       currentSettings = Object.assign({}, currentSettings, msg.settings);
+      syncAudioTap();
       activePipelines.forEach((p) => {
         if (!p.destroyed) p.updateSettings(currentSettings);
       });
@@ -89,32 +91,32 @@
     const needAlt = parts.includes('Alt');
     const needShift = parts.includes('Shift');
     const needCtrl = parts.includes('Ctrl') || parts.includes('Control');
-    const keyChar = parts[parts.length - 1].toLowerCase();
+    const keyChar = (parts[parts.length - 1] || '').toLowerCase();
+    const evKey = (e.key || '').toLowerCase();
+    const evCode = (e.code || '').toLowerCase();
     return (
       e.altKey === needAlt &&
       e.shiftKey === needShift &&
       e.ctrlKey === needCtrl &&
-      (e.key.toLowerCase() === keyChar || e.code.toLowerCase() === 'key' + keyChar)
+      (evKey === keyChar || evCode === 'key' + keyChar)
     );
   }
 
   // Customizable hotkey + Alt+Shift+P for Presence Loop
   window.addEventListener('keydown', (e) => {
+    const alive = Array.from(activePipelines).filter((p) => !p.destroyed);
+    if (alive.length === 0) return;
     if (matchesHotkey(e, currentSettings.hotkey)) {
       e.preventDefault();
       if (e.repeat) return; // a held key must not flip vanish on/off dozens of times a second
-      activePipelines.forEach((p) => {
-        if (!p.destroyed) {
-          if (currentSettings.vanishAction === 'loop') p.togglePresenceLoop();
-          else p.toggleSnap();
-        }
+      alive.forEach((p) => {
+        if (currentSettings.vanishAction === 'loop') p.togglePresenceLoop();
+        else p.toggleSnap();
       });
-    } else if (e.altKey && e.shiftKey && (e.code === 'KeyP' || e.key.toLowerCase() === 'p')) {
+    } else if (e.altKey && e.shiftKey && (e.code === 'KeyP' || (e.key || '').toLowerCase() === 'p')) {
       e.preventDefault();
       if (e.repeat) return;
-      activePipelines.forEach((p) => {
-        if (!p.destroyed) p.togglePresenceLoop();
-      });
+      alive.forEach((p) => p.togglePresenceLoop());
     }
   });
 
@@ -193,11 +195,6 @@
         return stream;
       }
     };
-    try {
-      Object.defineProperty(navigator.mediaDevices.getUserMedia, 'toString', {
-        value: () => 'function getUserMedia() { [native code] }',
-      });
-    } catch (_) {}
   }
 
   // Hook getDisplayMedia so the floating HUD hides automatically during screen sharing
@@ -241,6 +238,7 @@
   // Hook WebRTC remote audio & HTMLMediaElement srcObject for caption-independent meeting transcription (Bangla + all languages)
   try {
     const tappedTrackIds = new Set();
+    const knownTracks = new Map(); // track -> isLocalMic, so Copilot can be switched on mid-call
     let mixCtx = null;
     let mixDest = null;
     let mixAnalyser = null;
@@ -352,7 +350,9 @@
 
     function tapRemoteAudioTrack(track, isLocalMic = false) {
       if (!track || track.kind !== 'audio' || track.readyState === 'ended') return;
-      if (tappedTrackIds.has(track.id)) return;
+      knownTracks.set(track, isLocalMic);
+      // Meeting audio is only touched while AI Copilot is on.
+      if (!currentSettings.aiCopilotEnabled || tappedTrackIds.has(track.id)) return;
       if (!ensureAudioMixer()) return;
       tappedTrackIds.add(track.id);
       try {
@@ -365,8 +365,9 @@
           src.connect(gain);
           gain.connect(mixAnalyser);
           gain.connect(mixDest);
+          const ctx = mixCtx;
           const muteSync = setInterval(() => {
-            if (track.readyState === 'ended') { clearInterval(muteSync); return; }
+            if (track.readyState === 'ended' || ctx !== mixCtx) { clearInterval(muteSync); return; }
             const muted = Boolean(
               document.querySelector(
                 'button[aria-label*="Turn on microphone" i], button[aria-label*="Unmute" i], button[data-is-muted="true"][aria-label*="microphone" i]'
@@ -387,19 +388,37 @@
     }
     window.__vanishTapAudioTrack = tapRemoteAudioTrack;
 
+    function stopAudioMixer() {
+      if (!mixCtx) return;
+      clearInterval(rmsTimer);
+      tappedTrackIds.clear();
+      const rec = mixRecorder;
+      mixRecorder = null;
+      try { if (rec && rec.state === 'recording') rec.stop(); } catch (_) {}
+      mixCtx.close().catch(() => {});
+      mixCtx = mixDest = mixAnalyser = null;
+    }
+
+    syncAudioTap = () => {
+      if (!currentSettings.aiCopilotEnabled) return stopAudioMixer();
+      knownTracks.forEach((isLocalMic, track) => {
+        if (track.readyState === 'ended') knownTracks.delete(track);
+        else tapRemoteAudioTrack(track, isLocalMic);
+      });
+    };
+
     const OrigRTC = window.RTCPeerConnection;
     if (typeof OrigRTC === 'function') {
-      window.RTCPeerConnection = function (...args) {
-        const pc = new OrigRTC(...args);
-        pc.addEventListener('track', (ev) => {
-          if (ev && ev.track && ev.track.kind === 'audio') {
-            tapRemoteAudioTrack(ev.track);
-          }
-        });
-        return pc;
-      };
-      window.RTCPeerConnection.prototype = OrigRTC.prototype;
-      Object.setPrototypeOf(window.RTCPeerConnection, OrigRTC);
+      // A Proxy (not a wrapper function) so apps that subclass RTCPeerConnection keep their own methods.
+      window.RTCPeerConnection = new Proxy(OrigRTC, {
+        construct(target, args, newTarget) {
+          const pc = Reflect.construct(target, args, newTarget);
+          pc.addEventListener('track', (ev) => {
+            if (ev && ev.track && ev.track.kind === 'audio') tapRemoteAudioTrack(ev.track);
+          });
+          return pc;
+        },
+      });
     }
 
     const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'srcObject');

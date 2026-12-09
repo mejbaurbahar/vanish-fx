@@ -330,8 +330,15 @@
     _setMicMuted(muted) {
       // Only toggle track.enabled during vanish/return if this pipeline owns a real audio track;
       // never click or alter meeting site UI buttons.
-      if (this.realAudioTrack && this.realAudioTrack.readyState === 'live') {
-        this.realAudioTrack.enabled = !muted;
+      const mic = this.realAudioTrack;
+      if (!mic || mic.readyState !== 'live') return;
+      // Only undo a mute we made ourselves: never unmute someone who muted in the meeting.
+      if (muted && mic.enabled) {
+        mic.enabled = false;
+        this.mutedByUs = true;
+      } else if (!muted && this.mutedByUs) {
+        mic.enabled = true;
+        this.mutedByUs = false;
       }
     }
 
@@ -560,8 +567,10 @@
       if (this.detectorAudioTrack) {
         try { this.detectorAudioTrack.stop(); } catch (_) {}
       }
+      // Video only: the mic track was handed to the meeting app, which stops it itself.
+      this._setMicMuted(false);
       if (this.realStream) {
-        this.realStream.getTracks().forEach((t) => {
+        this.realStream.getVideoTracks().forEach((t) => {
           try { t.stop(); } catch (_) {}
         });
       }
