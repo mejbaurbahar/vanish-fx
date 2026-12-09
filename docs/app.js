@@ -5,7 +5,7 @@
   let target = 'https://chromewebstore.google.com/detail/ochhajgoohlfmckcjdoloahaefhdfgak';
   if (/Firefox\//i.test(ua)) {
     label = 'Firefox';
-    target = 'https://addons.mozilla.org/en-US/firefox/search/?q=Vanish%20FX';
+    target = 'https://addons.mozilla.org/en-US/firefox/addon/vanish-fx-ai-camera-effects/';
   } else if (/Edg\//i.test(ua)) {
     label = 'Microsoft Edge';
     target = 'https://microsoftedge.microsoft.com/addons/detail/vanish-fx-%E2%80%93-ai-camera-eff/kgfddjmhgbamgjceediflclhibmdalco';
