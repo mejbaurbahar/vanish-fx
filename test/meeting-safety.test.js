@@ -89,3 +89,14 @@ const track = (kind) => ({
 }
 
 console.log('meeting-safety: all checks passed');
+
+// captureVisibleTab ignores per-site host_permissions: it needs activeTab or <all_urls>.
+{
+  const fs = require('node:fs'), path = require('node:path');
+  const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const m = JSON.parse(read('manifest.json'));
+  if (read('src/background.js').includes('captureVisibleTab') &&
+      !m.permissions.includes('activeTab') && !m.host_permissions.includes('<all_urls>')) {
+    throw new Error('Screen AI needs the activeTab permission');
+  }
+}
