@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://vanish.sqatesting.com/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-11</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://vanish.sqatesting.com/assets/video-thumbnail.jpg</video:thumbnail_loc>
+      <video:title>Vanish FX – AI Camera Effects Live Demo</video:title>
+      <video:description>Vanish FX dissolves a caller into dust, shows the empty room and loops a pose in a browser video call.</video:description>
+      <video:content_loc>https://vanish.sqatesting.com/assets/vanish-demo.mp4</video:content_loc>
+    </video:video>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
