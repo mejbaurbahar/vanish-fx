@@ -18,7 +18,7 @@
   const btn = document.getElementById('smartInstallBtn');
   const stackTitle = document.getElementById('stackStoreTitle');
   if (detEl) detEl.textContent = label;
-  if (btn) {
+  if (btn && target.startsWith('https')) {
     btn.href = target;
     btn.target = '_blank';
   }
@@ -132,42 +132,17 @@
 
   // 5. Interactive Pastel FAQ Pills
   document.querySelectorAll('.faq-pill').forEach((pill) => {
+    const q = pill.querySelector('.faq-q');
+    q.tabIndex = 0;
+    q.setAttribute('role', 'button');
+    q.setAttribute('aria-expanded', 'false');
     pill.addEventListener('click', () => {
-      pill.classList.toggle('open');
+      q.setAttribute('aria-expanded', pill.classList.toggle('open'));
+    });
+    q.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      q.click();
     });
   });
-
-  // 6. Full-Buffer Demo Video Preloader (prevents network stalls during playback)
-  const demoVideos = document.querySelectorAll('.demo-video-card video');
-  if (demoVideos.length > 0 && typeof fetch === 'function') {
-    const preloadToBlob = () => {
-      const firstSource = demoVideos[0].querySelector('source');
-      const videoUrl = firstSource ? firstSource.getAttribute('src') : demoVideos[0].currentSrc;
-      if (!videoUrl) return;
-      fetch(videoUrl, { cache: 'force-cache' })
-        .then((res) => (res.ok ? res.blob() : null))
-        .then((blob) => {
-          if (!blob) return;
-          const blobUrl = URL.createObjectURL(blob);
-          demoVideos.forEach((video) => {
-            const wasPlaying = !video.paused && !video.ended;
-            const time = video.currentTime || 0;
-            video.src = blobUrl;
-            video.load();
-            if (time > 0) {
-              video.addEventListener('loadedmetadata', () => {
-                video.currentTime = time;
-                if (wasPlaying) video.play().catch(() => {});
-              }, { once: true });
-            }
-          });
-        })
-        .catch(() => {});
-    };
-    if (document.readyState === 'complete') {
-      preloadToBlob();
-    } else {
-      window.addEventListener('load', preloadToBlob, { once: true });
-    }
-  }
 })();

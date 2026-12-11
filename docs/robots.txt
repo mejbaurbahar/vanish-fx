@@ -1,6 +1,6 @@
 # Vanish FX - https://vanish.sqatesting.com/
 # Search engines and AI answer engines (search / citation / user-requested fetches) are welcome.
-# Bulk AI-training crawlers are blocked.
+# Other bulk AI-training crawlers are blocked.
 
 User-agent: *
 Allow: /
@@ -35,6 +35,10 @@ Allow: /
 User-agent: Googlebot
 Allow: /
 
+# Allowed so Gemini can use these pages in its answers (this also permits Google AI training)
+User-agent: Google-Extended
+Allow: /
+
 # AI-training crawlers - blocked
 User-agent: GPTBot
 Disallow: /
@@ -43,9 +47,6 @@ User-agent: ClaudeBot
 Disallow: /
 
 User-agent: anthropic-ai
-Disallow: /
-
-User-agent: Google-Extended
 Disallow: /
 
 User-agent: CCBot

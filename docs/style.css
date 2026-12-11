@@ -34,7 +34,7 @@ body {
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #4e78a0 url("assets/creatie/hero-hills.png") center/cover no-repeat;
+  background: #4e78a0 url("assets/creatie/hero-hills.webp") center/cover no-repeat;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -771,7 +771,7 @@ footer.creatie-footer {
   min-height: 440px;
   border-radius: 28px;
   overflow: hidden;
-  background: #6f8f45 url("assets/creatie/footer-hills.png") center/cover no-repeat;
+  background: #6f8f45 url("assets/creatie/footer-hills.webp") center/cover no-repeat;
   padding: 34px 40px 40px;
   display: flex;
   flex-direction: column;
