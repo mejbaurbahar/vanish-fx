@@ -2,7 +2,7 @@
   // 1. Browser Auto-Detection for Store Redirect
   const ua = navigator.userAgent;
   let label = 'Chrome';
-  let target = 'download.html'; // Chrome listing is not public yet; restore the store URL on approval
+  let target = 'https://chromewebstore.google.com/detail/vanish-fx-%E2%80%93-ai-camera-eff/ochhajgoohlfmckcjdoloahaefhdfgak';
   if (/Firefox\//i.test(ua)) {
     label = 'Firefox';
     target = 'https://addons.mozilla.org/en-US/firefox/addon/vanish-fx-ai-camera-effects/';

@@ -6,7 +6,7 @@
 - Price: free, no subscription. Optional AI features use the user's own Google Gemini, OpenAI or xAI API key.
 - Privacy: camera video is processed 100% on-device (MediaPipe + WebGL2) and never uploaded. If the user turns on the optional Live AI or Screen AI features, short audio clips or screenshots are sent from the browser to the AI provider they chose.
 - Works offline for camera effects; AI Copilot features need internet and an API key.
-- Store status (2026-12-11): Microsoft Edge Add-ons and Firefox Add-ons listings are live; the Chrome Web Store version is in store review; Safari is coming soon.
+- Store status (2026-12-12): Chrome Web Store, Microsoft Edge Add-ons, and Firefox Add-ons listings are live; Safari is coming soon.
 - Developer: SQATesting Agency (https://www.sqatesting.com/), founder Mejbaur Bahar Fagun. Support: vanish.support@sqatesting.com
 
 ## How it differs from other options
